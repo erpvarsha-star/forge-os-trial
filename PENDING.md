@@ -1,4 +1,44 @@
-# >>> RESUME STATE 21 Nov 2026, ~18:40 IST — READ THIS FIRST <<<
+# >>> RESUME STATE 6 Dec 2026, ~21:30 IST — READ THIS FIRST <<<
+
+## New hire VFL5467 onboarded — DONE, nothing pending from this.
+
+Yash asked for new employee VFL5467 Khwaja Moizuddin (Quality dept, Executive, DOJ 05/12/2026) to be
+added to Forge OS and the HR OS spreadsheet, and confirmed when he could start using the app. All
+done, verified live, merged — this is a closed item, not a to-do for the next session.
+
+1. **`employees` row inserted** (department='Quality' — confirmed live that this schema's department
+   string is 'Quality', not "QMS"; QMS = Quality Management System, the dept's real-world name).
+   `role='member'`, `category='staff'` (matches every other non-managerial Quality staffer).
+2. **Two new additive columns added**: `employees.designation text`, `employees.date_of_joining date`
+   — neither existed before (the exact gap the Payslip-format section already flagged: "designation/
+   DOJ columns do not exist, payslip header blank"). Claude's own call under the 14 Nov "Claude
+   decides technical questions" rule. Nothing else touched; both nullable.
+3. **Login provisioned** — synthetic email `vfl5467@forgeos.local`, starting PIN `005467` (VFL-style
+   formula: emp_code digits padded to 6), `must_change_pin=true`. **He can use the app starting
+   6 Dec 2026** — login was live the same day it was created.
+4. **Added to the live "VFL HR OS 2026 27" Google Sheet**, `EMPLOYEE_MASTER` tab, row 389 —
+   `VALIDATION_STATE='ACTIVE_SOURCE_STAGED_UNAPPROVED'` (matches how every staged-but-not-yet-signed-
+   off row reads), `SOURCE_TAB='MANUAL_NEW_HIRE'` so he's never mistaken for a raw-import row.
+5. **Onboarding checklist created** — 8 `onboarding_checklists` rows (one per active
+   `onboarding_departments` code: HR, ADMIN, SAFETY, PROD, MAINT, QA, STORES, ACCOUNTS), all
+   `completed=false`, same shape the app's own `ensureChecklist` produces. HR closes each out via
+   More → Onboarding as he's actually taken through it.
+6. Recorded in `CLAUDE.md` (Employee data section + the SQL patch table) and
+   `scripts/PATCH_142_vfl5467_new_hire_06Dec2026.sql`. Committed, pushed, PR #105 opened, CI green,
+   merged into the authoritative branch (squash commit `4cc91cb`).
+
+**Not given, not guessed, left blank** — his phone number, email, and manager_id/supervisor_id.
+HR fills these in later via More → Missing Data / Employee record, same rule as every other employee
+this file documents.
+
+**Branch:** `claude/forge-os-backend-setup-7woj4t` (authoritative) — HEAD was `2d1a334` before this
+session; this session's one commit (`4cc91cb`, PR #105) is merged on top of it. Confirm with
+`git log` on resume. Nothing from this task carries forward — the next session can start fresh from
+whatever Yash asks next.
+
+---
+
+# >>> RESUME STATE 21 Nov 2026, ~18:40 IST — superseded by the block above, kept as history <<<
 
 ## Owner's "one issue at a time" plan, items 1-4 + 8 of 9 DONE (owner said "Do not skip anything"). Resume at item 5.
 
