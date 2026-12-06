@@ -420,6 +420,31 @@ the user operates on IST, never UTC, and never "whatever the device thinks."
 - **CON24 Shriram Pawar (Maintenance) — added 28 Sep 2026, PATCH_62.** Found only in `Shift_Planning_1.csv` (a Maintenance team member under allocator VFL1560), not previously in `employees`. `role='member'`, `category='consultant'`, salary 0 — CSV had no phone/salary, matching how `PATCH_35` seeded the other consultants. Login provisioned (starting PIN `'20' + LPAD(24, 4, '0')` = `200024`, same formula as every other consultant).
 - **BUNG01, 02, 06, 09, 25, 30, 33 (Pune home workers) — reactivated 26 Oct 2026, decision from Yash** ("whose attendance is being entered by Kajal for BUNG are working and got paid September"). They had been `is_active=false` in the DB while still Active in the Pune salary sheet. Set `is_active=true` and `weekly_off_day=0` (Sunday, matching the engine's Pune default). They have NO login (home workers; Kajal enters their attendance in More → Pune Attendance) and NO `employee_salary_structure` rows, so **the October run will hold them (missing rate) until their monthly "Gross As Per Masters" from the Pune sheet (`VFPL Pune Home Workers Salary Sheet v1`, tab SEPT) is loaded** — values deliberately not written in this public repo. Payroll category BUNG → PUNE_STAFF (code-based routing, PR #26).
 - **PATCH_09 (confirmed 10 Aug 2026)**: VFL5461 Shaikh Hafizuddin Tamizuddin (Manager, Quality), VFL5452 Bholanath Das (Forge Shop QA), VFL5453 Shaikh Zaker Abdul Quayyum (Press Shop QA), VFL5457 Sandip Tryambak Landage (Maintenance), VFL5454 Shaikh Tohid Yunus (Purchase)
+- **VFL5467 Khwaja Moizuddin — new hire, added 6 Dec 2026 (Yash's instruction).** Quality dept
+  (he said "QMS" — confirmed against live `employees.department` values that the department
+  string this schema uses is `'Quality'`, not `'QMS'`; QMS = Quality Management System, the
+  dept's real-world name, same dept as CON12/VFL5461 etc.), Designation "Executive",
+  `category='staff'`, `role='member'` (matches every other non-managerial Quality staffer —
+  VFL1562/VFL5399/VFL5433/VFL5449/VFL5464 etc.), DOJ 05/12/2026, `work_location='Aurangabad'`,
+  `uses_app=true`. **Two new nullable columns added to `employees` to hold this** —
+  `designation text` and `date_of_joining date` — because neither existed before (this is the
+  exact gap the Payslip-format section already flagged: "designation/DOJ columns do not exist,
+  payslip header blank"). Additive, Claude's own call per the 14 Nov 2026 "Claude decides
+  technical questions" rule — nothing else was touched. `phone`/`manager_id`/`supervisor_id` are
+  deliberately left NULL — not given, never guessed, per this file's own rule.
+  **Login provisioned the same session** — synthetic email `vfl5467@forgeos.local`, starting PIN
+  `005467` (VFL-style formula: emp_code digits padded to 6, same as every other staff employee),
+  `must_change_pin=true`. **He can start using the app immediately** — his login is live now
+  (6 Dec 2026); first login forces a PIN change. **Also added to the live HR OS spreadsheet**
+  ("VFL HR OS 2026 27", `EMPLOYEE_MASTER` tab, row 389) with the same facts, `VALIDATION_STATE
+  'ACTIVE_SOURCE_STAGED_UNAPPROVED'` (matches how every other staged-but-not-yet-HR-signed-off
+  row in that tab reads, e.g. VFL1001) since he came from Yash directly, not from a raw-import
+  tab — `SOURCE_TAB` marked `'MANUAL_NEW_HIRE'` so he's never mistaken for a raw-sheet import row.
+  His email and phone are blank there too, same reason as above.
+  **Onboarding checklist created 6 Dec 2026** — 8 `onboarding_checklists` rows (one per active
+  `onboarding_departments` code: HR, ADMIN, SAFETY, PROD, MAINT, QA, STORES, ACCOUNTS), all
+  `completed=false`, same shape `ensureChecklist` produces app-side. HR closes each item via
+  More → Onboarding as he's actually taken through it.
 - **VFL5463 / VFL5337 — two different events, do not conflate.**
   1. *10 Aug 2026 (historical, still true as a record):* a data-entry mistake nearly inserted "Manoj Anantrao Wagh" a second time as VFL5463 when he already existed as VFL5337 (same name/dept/salary, just missing a phone). Caught before it happened; PATCH_03 set VFL5337's phone directly instead. **That VFL5463 row was never created.**
   2. *27 Sep 2026 (current, unrelated to #1 — confirmed directly by Yash):* the real VFL5337 (Manoj Anantrao Wagh) **left the company and has since rejoined**. His original record was deactivated 26 Sep 2026 (`VFL5337.is_active=false`, still holds his history/login for the record). HR (Pallavi) submitted a **new, legitimate** employee record under **VFL5463** for his rejoin — this is not a duplicate-in-error like #1, it is the correct way to represent a second stint. **Decision: approve VFL5463 through the normal chain (plant_head → owner) like any other new hire — do not reject it as a duplicate.** The only open item on it is the same CTC concern below, not its legitimacy.
@@ -1454,6 +1479,7 @@ Two separate fixes, both same day:
 | `PATCH_89_production_records_process_dropout_17Oct2026.sql` | Adds `production_records.process` + `dropout_qty` for the fixed `syncProductionToSupabase()` (header-based column mapping — Forge/Press/Machine qty had been null since April). See PENDING.md's production-sync block | ✅ Applied 17 Oct 2026 — **live Apps Script paste still ⏳ (owner)** |
 | `HR_reset_pin.sql` | HR utility: reset one employee to their starting PIN and re-arm the forced change. Needed after testing a role by logging in as that employee. **Fixed 30 Sep 2026** — see "Employee data" below for the CON-prefix bug this had | ♾️ On demand |
 | `PATCH_141_attendance_report_for_date_21Nov2026.sql` | `attendance_report_for_date(p_date)` / `attendance_report_for_range(p_start,p_end)` — date-parameterized self-serve attendance lookup replicating `daily_attendance_report`'s exact business rules for ANY past date, not just today/yesterday. See "Self-serve data review" above | ✅ Applied 21 Nov 2026 — verified live against VFL1453's real 18 Nov row (exact match) + a 3-employee spot-check on 10 Nov; `daily_attendance_report` confirmed byte-identical/untouched |
+| `PATCH_142_vfl5467_new_hire_06Dec2026.sql` | New hire VFL5467 Khwaja Moizuddin (Quality dept, Executive, DOJ 05/12/2026) — adds `employees.designation`/`date_of_joining` (additive, were missing entirely), inserts his row, provisions login (synthetic email + starting PIN `005467`) | ✅ Applied 6 Dec 2026 — verified live; also added to the live HR OS spreadsheet's `EMPLOYEE_MASTER` tab (row 389) |
 
 **Total employees confirmed live: 129 as of 23 Aug 2026 — STALE, do not quote this number.** Headcount moves constantly (departures, rejoins, new hires, pending approvals) and this file is not re-synced automatically. **Always run `SELECT count(*) FILTER (WHERE is_active) AS active, count(*) AS total FROM employees;` before stating a headcount** — never state 129, or any other number written here, from memory. As of 27 Sep 2026 the real figures were 98 active / 142 total rows ever created; by the time anyone reads this they will be different again — that is the point of this note.
 
