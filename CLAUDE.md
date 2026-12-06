@@ -441,6 +441,10 @@ the user operates on IST, never UTC, and never "whatever the device thinks."
   row in that tab reads, e.g. VFL1001) since he came from Yash directly, not from a raw-import
   tab — `SOURCE_TAB` marked `'MANUAL_NEW_HIRE'` so he's never mistaken for a raw-sheet import row.
   His email and phone are blank there too, same reason as above.
+  **Onboarding checklist created 6 Dec 2026** — 8 `onboarding_checklists` rows (one per active
+  `onboarding_departments` code: HR, ADMIN, SAFETY, PROD, MAINT, QA, STORES, ACCOUNTS), all
+  `completed=false`, same shape `ensureChecklist` produces app-side. HR closes each item via
+  More → Onboarding as he's actually taken through it.
 - **VFL5463 / VFL5337 — two different events, do not conflate.**
   1. *10 Aug 2026 (historical, still true as a record):* a data-entry mistake nearly inserted "Manoj Anantrao Wagh" a second time as VFL5463 when he already existed as VFL5337 (same name/dept/salary, just missing a phone). Caught before it happened; PATCH_03 set VFL5337's phone directly instead. **That VFL5463 row was never created.**
   2. *27 Sep 2026 (current, unrelated to #1 — confirmed directly by Yash):* the real VFL5337 (Manoj Anantrao Wagh) **left the company and has since rejoined**. His original record was deactivated 26 Sep 2026 (`VFL5337.is_active=false`, still holds his history/login for the record). HR (Pallavi) submitted a **new, legitimate** employee record under **VFL5463** for his rejoin — this is not a duplicate-in-error like #1, it is the correct way to represent a second stint. **Decision: approve VFL5463 through the normal chain (plant_head → owner) like any other new hire — do not reject it as a duplicate.** The only open item on it is the same CTC concern below, not its legitimacy.
