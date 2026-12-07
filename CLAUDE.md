@@ -4053,8 +4053,15 @@ existing `create_topup` behavior for someone genuinely missed is unchanged) — 
 exactly 7 (unchanged baseline), new `scripts/payroll-pagination-correction.test.ts` 29/0, engine
 suite 137/0, feedsync suite 77/0 — all re-run directly, not copied from the agent's report.
 Committed (`697aac3`, merged with a concurrent WIP checkpoint as `d9874d7`, branch
-`ccr-9b83abb6-ghw3c3`), sitting in **draft PR #83** against `claude/forge-os-backend-setup-7woj4t`.
-**🔴 NOT deployed, migration NOT applied.** This is the real next step, not optional cleanup —
-**without deploying this before November is calculated, November repeats today's exact
-failure**, and the exposure there is larger (31 advances begin recovering in November per
-PATCH_127, same pattern as the PATCH_137 incident).
+`ccr-9b83abb6-ghw3c3`), **PR #83 merged** into `claude/forge-os-backend-setup-7woj4t` (19 Nov 2026 —
+recorded in PENDING.md's 19 Nov RESUME STATE block at the time, but this section of CLAUDE.md was
+never updated to match until this correction, 6 Dec 2026 doc-cleanup pass).
+
+**✅ DEPLOYED AND MIGRATED — re-verified live by Claude, 6 Dec 2026 (not taken on an old note's word):**
+`payroll-run` is live at **v21**, `verify_jwt: true`; its deployed `index.ts` genuinely imports and
+calls `fetchAllPages`/`fetchAllRows` for `attendance_records` and `leave_requests`; `pay_runs.pays_delta_only`
+exists on the live table. **The earlier "🔴 NOT deployed, migration NOT applied" line above was stale
+— it described the state as of the 17 Nov 2026 draft-PR block, before the 19 Nov deploy, and had never
+been corrected in this section even after PENDING.md recorded the deploy two days later.** November's
+payroll run can be calculated safely (its own `pay_runs` row, population `PERMANENT_WORKER`, is still
+`draft` as of 6 Dec — nobody has calculated it yet; that is HR's/owner's move, not Claude's).
