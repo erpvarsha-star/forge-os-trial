@@ -23,6 +23,7 @@ FUNCTIONS=(
   "plant-head-efficiency-reminder"
   "accounts-advance-recovery-reminder"
   "payroll-warning-review-batch"
+  "hr-help-chatbot"
 )
 
 # Deliberately NOT `set -e` around the loop: with it, the first bad function

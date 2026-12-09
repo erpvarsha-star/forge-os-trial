@@ -14,7 +14,7 @@ import { useActionCountsStore } from '@/hooks/useAssignedTasks'
 import { NotificationsMenuRow } from '@/components/NotificationsMenuRow'
 import { TaskMenuRows } from '@/components/TaskMenuRows'
 import { removePushToken } from '@/lib/notifications'
-import { LogOut, Globe, Crown, ChevronRight, Eye, CheckCircle, Clock, FileText, Table2, Gavel, Trophy, CalendarCheck, Scale } from 'lucide-react-native'
+import { LogOut, Globe, Crown, ChevronRight, Eye, CheckCircle, Clock, FileText, Table2, Gavel, Trophy, CalendarCheck, Scale, MessageCircle } from 'lucide-react-native'
 import { BRAND } from '@/components/theme'
 
 export default function OwnerMore() {
@@ -73,6 +73,13 @@ export default function OwnerMore() {
         </TouchableOpacity>
 
         <TaskMenuRows group="owner" canAssign={true} teamTasksIsTab />
+
+        <TouchableOpacity onPress={() => router.push('/(owner)/hr-help')} className="mb-2 min-h-touch">
+          <Card className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-3"><MessageCircle size={20} color={BRAND[600]} /><Text className="text-base text-ink-900">{t('hrHelp.menuLabel')}</Text></View>
+            <ChevronRight size={18} color="#9CA3AF" />
+          </Card>
+        </TouchableOpacity>
 
         <NotificationsMenuRow group="owner" />
 

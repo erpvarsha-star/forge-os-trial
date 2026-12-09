@@ -1,4 +1,28 @@
-# >>> RESUME STATE 6 Dec 2026, ~22:15 IST — READ THIS FIRST <<<
+# >>> RESUME STATE 9 Dec 2026, HR Help Chatbot shipped — READ THIS FIRST <<<
+
+## HR Help Chatbot — BUILT & PUSHED (branch: claude/wonderful-lamport-r7y7fo, PR #108 draft)
+
+**What was built** (all files committed in one shot, 89448b9):
+- `hr_help_escalations` table live (migration `20261209_hr_help_escalations` applied)
+- Edge function `hr-help-chatbot/index.ts` — submit / investigate_batch / digest actions
+  - OpenRouter gpt-4o-mini primary; fallback chain hard-capped at 3 models
+  - Data scope: attendance_records, employees, leave_balances, leave_requests, advance_requests, pay_runs
+- HR Help UI screens in `(owner)`, `(hr-admin)`, `(supervisor)` — supervisor gate = VFL1567 emp_code only
+- `<Tabs.Screen name="hr-help" href={null} />` added to all 3 `_layout.tsx` files
+- `hrHelp` i18n namespace added to en.json + hi.json
+- `deploy.sh` updated with `hr-help-chatbot`
+- 3 pg_cron jobs applied live: hr-help-investigate (hourly), hr-help-digest-1300ist (07:30 UTC), hr-help-digest-1800ist (12:30 UTC)
+
+**Still needed before merge**:
+- [ ] Edge function deploy: `supabase functions deploy hr-help-chatbot` (CI will do it on merge to authoritative branch, but deploy.sh branch trigger is `claude/forge-os-backend-setup-7woj4t` / `main` — not the working branch)
+- [ ] Smoke test: submit a question, verify tier auto-classification + immediate answer
+- [ ] PR #108 review + merge: https://github.com/erpvarsha-star/forge-os-trial/pull/108
+
+**Branch to work from next**: `claude/wonderful-lamport-r7y7fo` (or merge PR #108 first, then back to `claude/forge-os-backend-setup-7woj4t`)
+
+---
+
+# >>> PREVIOUS STATE 6 Dec 2026, ~22:15 IST <<<
 
 ## Doc-cleanup pass: CLAUDE.md's stale PATCH_138 note fixed; 5 bad Dependabot PRs closed; nothing else outstanding was found
 

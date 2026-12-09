@@ -1296,5 +1296,22 @@
     "escalated": "Escalated by the plant head",
     "escalatedDone": "Escalated to the owner.",
     "empty": "No HR/Kajal disagreements to settle"
+  },
+  "hrHelp": {
+    "menuLabel": "HR Help",
+    "title": "HR Help",
+    "subtitle": "Ask HR questions, check attendance, leave status",
+    "placeholder": "Type your question...",
+    "send": "Send",
+    "urgent": "Urgent",
+    "tierInvestigate": "Data Lookup",
+    "tierDecide": "Needs Decision",
+    "statusOpen": "Pending",
+    "statusAnswered": "Answered",
+    "statusEscalated": "Escalated",
+    "emptyTitle": "No questions yet",
+    "emptySubtitle": "Ask anything about attendance, leave, payroll or HR policy",
+    "sending": "Sending...",
+    "errorSend": "Failed to send. Please try again."
   }
 }
