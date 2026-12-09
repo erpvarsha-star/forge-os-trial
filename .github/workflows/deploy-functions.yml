@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - claude/forge-os-backend-setup-7woj4t
-      - claude/wonderful-lamport-r7y7fo   # TEMP: remove after PR #108 merges
       - main
     paths:
       - 'supabase/functions/**'
