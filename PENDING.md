@@ -19,10 +19,14 @@
 - Size: 88.4 MB, published 11:15 UTC, Build Android APK CI = success ✅
 - Download: https://github.com/erpvarsha-star/forge-os-trial/releases/latest/download/app-release.apk
 
-**Dependabot closeout** (in progress, 9 Dec 2026):
-- Order: #103 → #104 (eslint, lint-only) → #96 (codeql-action 3→4) → #97 (actions/checkout 4→7)
-- Note: none touch app/ so APK build does NOT fire; green CI verified between each
-- Status: in progress
+**Dependabot closeout** ✅ (completed 9 Dec 2026):
+- #103 merged: @typescript-eslint/parser 7→8.74.0
+- #104 applied directly (merge conflict after #103): eslint-plugin 7→8.75.0; PR closed
+- Lock file regenerated clean (npm ci was failing due to --legacy-peer-deps drift); CI + APK ✅
+- #96 merged: github/codeql-action 3→4; CI ✅
+- #97 merged: actions/checkout 4→7; CI + APK ✅
+- #86 (softprops/action-gh-release 2→3) — not in scope; left open
+- Final APK from #97 merge: Build Android APK ✅ green
 
 ---
 
