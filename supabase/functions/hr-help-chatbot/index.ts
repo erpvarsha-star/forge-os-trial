@@ -36,7 +36,7 @@ PRESENT = P, L, or HL. Absent = A only. Never mark absent after a check-in exist
 
 WEEKLY OFF:
 - Standard week = Saturday–Thursday; Friday is weekly off for most employees.
-- One specific employee (the HR coordinator) has Sunday off instead of Friday.
+- One specific supervisor-level employee has Sunday as weekly off instead of Friday.
 - A worked weekly-off day counts as a normal present day.
 - Weekly off rows are pre-written at 00:01 IST by an automated cron. A real check-in overwrites them.
 
@@ -63,7 +63,7 @@ ADVANCE RULES:
 PAYROLL:
 - Payroll categories: BUNG→PUNE_STAFF, CON→CONSULTANT, worker→PERMANENT_WORKER, else STAFF.
 - Employer contributions do NOT appear on payslips.
-- October 2026 and earlier months are closed — their data should not be altered.
+- Pay runs with status='closed' are locked — their data must not be altered.
 - A pay_run with status='draft' means it has not been run yet — HR/owner must initiate.
 
 CHECK-IN RELIABILITY:
@@ -82,6 +82,12 @@ A: A draft pay_run hasn't been initiated yet. HR admin or owner must open the Pa
 
 Q: An employee's check-in shows the wrong shift.
 A: The system infers the closest shift from check-in time. HR can manually correct if needed.
+
+Q: How do I check if a specific employee is checked in today?
+A: Look up their attendance_records row for today's date. If it exists with status P, L, or HL and check_in_time is set, they are checked in. If there is no row or status is A, they have not checked in.
+
+Q: Why can't I find an employee in the system?
+A: They may be inactive (is_active=false). Check whether they are terminated or on long leave. Active employee list excludes inactive records.
 `.trim();
 
 interface SubmitBody {
@@ -220,13 +226,14 @@ async function gatherContext(db: ReturnType<typeof supabaseAdmin>, question: str
   return parts.join('\n');
 }
 
-async function investigateQuestion(db: ReturnType<typeof supabaseAdmin>, question: string): Promise<string> {
+async function investigateQuestion(db: ReturnType<typeof supabaseAdmin>, question: string): Promise<string | { escalate: true; reason: string }> {
   const dbContext = await gatherContext(db, question);
-  return callOpenRouter(
+  const response = await callOpenRouter(
     `You are an HR assistant for Varsha Forgings, a manufacturing plant in India.
 Answer HR and attendance questions using the knowledge base and live data.
 Be concise (2–4 sentences). Never mention exact rupee figures or employee phone numbers.
 Never reveal internal system implementation details.
+If you cannot answer confidently from the knowledge base or live data — meaning the question requires a human judgment call, involves a person not in the data, or is outside HR/attendance scope — respond with EXACTLY the text: __ESCALATE__: <brief reason> and nothing else.
 
 KNOWLEDGE BASE:
 ${FORGE_OS_KB}
@@ -235,6 +242,10 @@ LIVE DATA FROM DATABASE:
 ${dbContext}`,
     question
   );
+  if (response.startsWith('__ESCALATE__:')) {
+    return { escalate: true, reason: response.replace('__ESCALATE__:', '').trim() };
+  }
+  return response;
 }
 
 async function handleSubmit(
@@ -300,7 +311,15 @@ async function handleSubmit(
 
   if (tier === 'investigate') {
     try {
-      const resolution = await investigateQuestion(db, question);
+      const result = await investigateQuestion(db, question);
+      if (typeof result === 'object' && result.escalate) {
+        await db
+          .from('hr_help_escalations')
+          .update({ tier: 'decide', status: 'open' })
+          .eq('id', row.id);
+        return jsonResponse({ ...row, tier: 'decide', status: 'open', escalated_reason: result.reason });
+      }
+      const resolution = result;
       await db
         .from('hr_help_escalations')
         .update({
@@ -335,17 +354,26 @@ async function handleInvestigateBatch(db: ReturnType<typeof supabaseAdmin>): Pro
   let processed = 0;
   for (const q of openQs) {
     try {
-      const resolution = await investigateQuestion(db, q.question);
-      await db
-        .from('hr_help_escalations')
-        .update({
-          status: 'answered',
-          resolution,
-          resolved_at: new Date().toISOString(),
-          resolved_by: 'hr-help-chatbot',
-        })
-        .eq('id', q.id);
-      processed++;
+      const result = await investigateQuestion(db, q.question);
+      if (typeof result === 'object' && result.escalate) {
+        await db
+          .from('hr_help_escalations')
+          .update({ tier: 'decide', status: 'open' })
+          .eq('id', q.id);
+        processed++;
+      } else {
+        const resolution = result;
+        await db
+          .from('hr_help_escalations')
+          .update({
+            status: 'answered',
+            resolution,
+            resolved_at: new Date().toISOString(),
+            resolved_by: 'hr-help-chatbot',
+          })
+          .eq('id', q.id);
+        processed++;
+      }
     } catch (err) {
       console.error(`Failed to investigate question ${q.id}:`, err);
     }
@@ -399,27 +427,70 @@ async function handleDigest(db: ReturnType<typeof supabaseAdmin>): Promise<Respo
     read: false,
   }).then(() => {}).catch(e => console.error('Notification insert failed:', e));
 
+  let pushDelivered = false;
+  let pushError: string | null = null;
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (supabaseUrl && supabaseKey) {
-    await fetch(`${supabaseUrl}/functions/v1/app-notify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseKey}`,
-      },
-      body: JSON.stringify({
-        user_id: ownerEmp.id,
-        title: `HR Help: ${decideQs.length} decision${decideQs.length > 1 ? 's' : ''} pending`,
-        body: urgentQs.length > 0
-          ? `${urgentQs.length} urgent — open HR Help to review`
-          : 'Open HR Help to review',
-        data: { screen: '/(owner)/hr-help' },
-      }),
-    }).catch(e => console.error('Push failed:', e));
+    try {
+      const pushRes = await fetch(`${supabaseUrl}/functions/v1/app-notify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({
+          user_id: ownerEmp.id,
+          title: `HR Help: ${decideQs.length} decision${decideQs.length > 1 ? 's' : ''} pending`,
+          body: urgentQs.length > 0
+            ? `${urgentQs.length} urgent — open HR Help to review`
+            : 'Open HR Help to review',
+          data: { screen: '/(owner)/hr-help' },
+        }),
+      });
+      pushDelivered = pushRes.ok;
+      if (!pushRes.ok) pushError = `HTTP ${pushRes.status}`;
+    } catch (e) {
+      pushError = String(e);
+    }
   }
 
-  return jsonResponse({ notified: true, questions: decideQs.length });
+  if (!pushDelivered) {
+    const resendKey = Deno.env.get('RESEND_API_KEY');
+    if (resendKey) {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${resendKey}`,
+        },
+        body: JSON.stringify({
+          from: 'Forge OS <noreply@forgeos.in>',
+          to: ['yashjmunot@gmail.com'],
+          subject: `HR Help: ${decideQs.length} decision${decideQs.length > 1 ? 's' : ''} pending`,
+          html: `<p>${digestBody.replace(/\n/g, '<br>')}</p><p>Open Forge OS to review.</p>`,
+        }),
+      }).catch(e => console.error('Email fallback failed:', e));
+    } else {
+      console.warn('Push failed and no RESEND_API_KEY — digest not delivered to device');
+    }
+  }
+
+  await db.from('notifications').insert({
+    user_id: ownerEmp.id,
+    title: 'HR Help digest delivery log',
+    body: JSON.stringify({
+      questions: decideQs.length,
+      push_delivered: pushDelivered,
+      push_error: pushError,
+      email_attempted: !pushDelivered && !!Deno.env.get('RESEND_API_KEY'),
+      timestamp: new Date().toISOString(),
+    }),
+    type: 'hr_help_digest_log',
+    read: true,
+  }).catch(e => console.error('Delivery log insert failed:', e));
+
+  return jsonResponse({ notified: true, questions: decideQs.length, push_delivered: pushDelivered });
 }
 
 Deno.serve(async (req: Request) => {
