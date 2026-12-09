@@ -743,6 +743,12 @@
     "flagForReviewHint": "This won't change anything automatically — it's logged for Claude to review the underlying rule later. Say what looks wrong.",
     "notePlaceholder": "Add a note",
     "pickShift": "Pick the correct shift",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "approveSelected": "Approve {{count}} Selected",
+    "approvingSelected": "Approving…",
+    "bulkApproveErrorTitle": "Some couldn't be approved",
+    "bulkApproveErrorBody": "{{count}} item(s) failed and are still selected — try again.",
     "sourceLabels": {
       "system_inferred": "System-guessed — no shift was assigned",
       "system_reclassified": "System-reclassified — overtime, 12h+"

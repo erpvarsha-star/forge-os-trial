@@ -15,7 +15,7 @@ import { NeedsYourCallReview } from '@/components/NeedsYourCallReview'
 export default function NeedsYourCallScreen() {
   const { t } = useTranslation()
   const { employee } = useAuth()
-  const { items, shifts, isLoading, actingId, resolve } = useNeedsYourCall()
+  const { items, shifts, isLoading, actingId, resolve, bulkResolve } = useNeedsYourCall()
 
   if (!employee) return <LoadingScreen />
 
@@ -25,7 +25,7 @@ export default function NeedsYourCallScreen() {
       <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 32 }}>
         <Text className="text-2xl font-bold text-ink-900 tracking-tight mb-1">{t('needsYourCall.title')}</Text>
         <Text className="text-sm text-ink-500 mb-5">{t('needsYourCall.subtitle')}</Text>
-        <NeedsYourCallReview items={items} shifts={shifts} isLoading={isLoading} actingId={actingId} onResolve={resolve} />
+        <NeedsYourCallReview items={items} shifts={shifts} isLoading={isLoading} actingId={actingId} onResolve={resolve} onBulkResolve={bulkResolve} />
       </ScrollView>
     </View>
   )

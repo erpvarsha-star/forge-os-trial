@@ -46,5 +46,28 @@ export function useNeedsYourCall() {
     return { error }
   }
 
-  return { items, shifts, isLoading, actingId, resolve, refresh: fetchItems }
+  // Bulk "Looks right" for the owner's Select All flow — reuses the exact
+  // same per-row resolve_shift_assignment RPC (no new SQL/RPC), fired in
+  // parallel for every selected id with the same outcome 'confirmed_correct'
+  // the single "Looks right" button already uses. Refreshes/recounts once
+  // at the end rather than once per row.
+  const bulkResolve = async (ids: string[]): Promise<{ succeeded: string[]; failed: string[] }> => {
+    const results = await Promise.all(
+      ids.map(async id => {
+        const { error } = await supabase.rpc('resolve_shift_assignment', {
+          p_employee_shift_id: id,
+          p_outcome: 'confirmed_correct' as ShiftReviewOutcome,
+          p_corrected_shift_id: null,
+          p_note: null,
+        })
+        return { id, ok: !error }
+      })
+    )
+    const succeeded = results.filter(r => r.ok).map(r => r.id)
+    const failed = results.filter(r => !r.ok).map(r => r.id)
+    if (succeeded.length > 0) { await fetchItems(); refreshActionCounts() }
+    return { succeeded, failed }
+  }
+
+  return { items, shifts, isLoading, actingId, resolve, bulkResolve, refresh: fetchItems }
 }
