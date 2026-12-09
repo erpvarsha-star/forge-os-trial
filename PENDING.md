@@ -1,32 +1,29 @@
-# >>> RESUME STATE 9 Dec 2026, HR Help Chatbot MERGED — READ THIS FIRST <<<
+# >>> RESUME STATE 9 Dec 2026 (APK-149) — READ THIS FIRST <<<
 
-## HR Help Chatbot — SHIPPED ✅ (merged to claude/forge-os-backend-setup-7woj4t, commit 40fc4cb)
+## All three features SHIPPED ✅ — APK-149 (commit 6585974, published 12:42 UTC 9 Dec 2026)
 
-**What is live**:
+### 1. HR Help Chatbot ✅
 - `hr_help_escalations` table + RLS live (migration `20261209_hr_help_escalations`)
 - Edge function `hr-help-chatbot` ACTIVE v2 on Supabase (OpenRouter gpt-4o-mini, 3-model fallback, `__ESCALATE__` guardrail)
 - Data scope: attendance_records, employees, leave_balances, leave_requests, advance_requests, pay_runs
 - HR Help UI: owner + hr_admin (full) + supervisor VFL1567-only gate
 - 3 pg_cron jobs live: hr-help-investigate (hourly), hr-help-digest-1300ist (07:30 UTC), hr-help-digest-1800ist (12:30 UTC)
-- Temp CI branch trigger removed (cleaned up post-merge)
 
-**VFL5467 Khwaja Moizuddin** — registration unblocked 9 Dec 2026:
-- Root cause: `raw_user_meta_data` was `{}` (missing `emp_code` key). Fixed live via SQL: now `{"emp_code": "VFL5467"}`
-- He can now register/login with his emp code + PIN. First login will set his PIN.
+### 2. Select All / Bulk-Approve (Needs Your Call) ✅
+- Cherry-picked from branch `ccr-84c293c0-fxl8s4` (commit 2e50b22) onto working branch
+- Owner can Select All then Approve N at once; individual deselect for manual review
+- Sticky bottom bar; partial-failure handling (failed cards stay selected with alert)
+- 0 new TS errors; i18n keys added (en + hi)
 
-**APK-144 verified** (9 Dec 2026):
-- Built from commit `40fc4cb` (confirmed in release body) ✅
-- Size: 88.4 MB, published 11:15 UTC, Build Android APK CI = success ✅
-- Download: https://github.com/erpvarsha-star/forge-os-trial/releases/latest/download/app-release.apk
+### 3. VFL5467 Khwaja Moizuddin — registration unblocked ✅
+- Root cause: `raw_user_meta_data` was `{}` (missing `emp_code` key). Fixed live via SQL
+- He can register/login with his emp code + PIN. First login sets his PIN.
 
-**Dependabot closeout** ✅ (completed 9 Dec 2026):
-- #103 merged: @typescript-eslint/parser 7→8.74.0
-- #104 applied directly (merge conflict after #103): eslint-plugin 7→8.75.0; PR closed
-- Lock file regenerated clean (npm ci was failing due to --legacy-peer-deps drift); CI + APK ✅
-- #96 merged: github/codeql-action 3→4; CI ✅
-- #97 merged: actions/checkout 4→7; CI + APK ✅
-- #86 (softprops/action-gh-release 2→3) — not in scope; left open
-- Final APK from #97 merge: Build Android APK ✅ green
+**APK-149 verified**: built from commit `6585974` ✅
+Download: https://github.com/erpvarsha-star/forge-os-trial/releases/latest/download/app-release.apk
+
+**Dependabot closeout** ✅ (9 Dec 2026): #103/#104 (eslint 7→8), #96 (codeql 3→4), #97 (checkout 4→7)
+- #86 (softprops/action-gh-release 2→3) — left open, not in scope
 
 ---
 
