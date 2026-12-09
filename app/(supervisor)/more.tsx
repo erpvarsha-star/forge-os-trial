@@ -11,7 +11,7 @@ import { UpdateAppLink } from '@/components/UpdateAppLink'
 import { NotificationsMenuRow } from '@/components/NotificationsMenuRow'
 import { TaskMenuRows } from '@/components/TaskMenuRows'
 import { removePushToken } from '@/lib/notifications'
-import { LogOut, Globe, Shield, ChevronRight, FileText, Calendar } from 'lucide-react-native'
+import { LogOut, Globe, Shield, ChevronRight, FileText, Calendar, MessageCircle } from 'lucide-react-native'
 import { BRAND } from '@/components/theme'
 import { router } from 'expo-router'
 
@@ -37,6 +37,15 @@ export default function SupervisorMore() {
         </Card>
 
         <TaskMenuRows group="supervisor" canAssign={true} />
+
+        {employee.emp_code === 'VFL1567' && (
+          <TouchableOpacity onPress={() => router.push('/(supervisor)/hr-help')} className="mb-2 min-h-touch">
+            <Card className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-3"><MessageCircle size={20} color={BRAND[600]} /><Text className="text-base text-ink-900">{t('hrHelp.menuLabel')}</Text></View>
+              <ChevronRight size={18} color="#9CA3AF" />
+            </Card>
+          </TouchableOpacity>
+        )}
 
         <NotificationsMenuRow group="supervisor" />
 

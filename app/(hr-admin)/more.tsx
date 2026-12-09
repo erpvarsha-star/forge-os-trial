@@ -14,7 +14,7 @@ import { useActionCountsStore } from '@/hooks/useAssignedTasks'
 import { NotificationsMenuRow } from '@/components/NotificationsMenuRow'
 import { TaskMenuRows } from '@/components/TaskMenuRows'
 import { removePushToken } from '@/lib/notifications'
-import { LogOut, Globe, Settings, ChevronRight, AlertCircle, CreditCard, Users, Eye, Clock, CheckSquare, FileText, Table2, IndianRupee, UtensilsCrossed, Percent, UserMinus, AlertTriangle, MapPin, ClipboardCheck, FileSpreadsheet, Landmark, CalendarClock } from 'lucide-react-native'
+import { LogOut, Globe, Settings, ChevronRight, AlertCircle, CreditCard, Users, Eye, Clock, CheckSquare, FileText, Table2, IndianRupee, UtensilsCrossed, Percent, UserMinus, AlertTriangle, MapPin, ClipboardCheck, FileSpreadsheet, Landmark, CalendarClock, MessageCircle } from 'lucide-react-native'
 import { router } from 'expo-router'
 import { BRAND, INK } from '@/components/theme'
 
@@ -64,6 +64,13 @@ export default function HRAdminMore() {
         </Card>
 
         <TaskMenuRows group="hr-admin" canAssign={true} teamTasksIsTab />
+
+        <TouchableOpacity onPress={() => router.push('/(hr-admin)/hr-help')} className="mb-2 min-h-touch">
+          <Card className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-3"><MessageCircle size={20} color={BRAND[600]} /><Text className="text-base text-ink-900">{t('hrHelp.menuLabel')}</Text></View>
+            <ChevronRight size={18} color="#9CA3AF" />
+          </Card>
+        </TouchableOpacity>
 
         <NotificationsMenuRow group="hr-admin" />
 
