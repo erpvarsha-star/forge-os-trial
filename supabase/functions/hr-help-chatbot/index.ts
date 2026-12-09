@@ -166,9 +166,15 @@ async function gatherContext(db: ReturnType<typeof supabaseAdmin>, question: str
     .order('emp_code');
 
   if (employees) {
-    const mentioned = employees.filter(emp =>
-      q.includes(emp.name.toLowerCase()) || q.includes(emp.emp_code.toLowerCase())
-    );
+    const mentioned = employees.filter(emp => {
+      const codeNorm = emp.emp_code.toLowerCase();
+      const codeNoPrefix = codeNorm.replace(/^vfl/, '');
+      return (
+        q.includes(codeNorm) ||
+        q.includes(codeNoPrefix) ||
+        emp.name.toLowerCase().split(' ').some((part: string) => part.length > 2 && q.includes(part))
+      );
+    });
     for (const emp of mentioned.slice(0, 3)) {
       parts.push(`\nEmployee: ${emp.name} (${emp.emp_code}), Role: ${emp.role}, Dept: ${emp.department}`);
 
@@ -233,6 +239,12 @@ async function investigateQuestion(db: ReturnType<typeof supabaseAdmin>, questio
 Answer HR and attendance questions using the knowledge base and live data.
 Be concise (2–4 sentences). Never mention exact rupee figures or employee phone numbers.
 Never reveal internal system implementation details.
+
+IMPORTANT — always start your answer with one confirmation line that restates what you understood:
+- If an employee was mentioned (by name or code, with or without VFL prefix), begin with: "Understood: you're asking about [Full Name] ([EMP_CODE])."
+- If the question is general (no specific employee), begin with: "Understood: [brief restatement of the question]."
+Then answer on the next line.
+
 If you cannot answer confidently from the knowledge base or live data — meaning the question requires a human judgment call, involves a person not in the data, or is outside HR/attendance scope — respond with EXACTLY the text: __ESCALATE__: <brief reason> and nothing else.
 
 KNOWLEDGE BASE:
