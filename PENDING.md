@@ -14,8 +14,15 @@
 - Root cause: `raw_user_meta_data` was `{}` (missing `emp_code` key). Fixed live via SQL: now `{"emp_code": "VFL5467"}`
 - He can now register/login with his emp code + PIN. First login will set his PIN.
 
-**Next open items**:
-- Nothing blocking. Next build as directed.
+**APK-144 verified** (9 Dec 2026):
+- Built from commit `40fc4cb` (confirmed in release body) ✅
+- Size: 88.4 MB, published 11:15 UTC, Build Android APK CI = success ✅
+- Download: https://github.com/erpvarsha-star/forge-os-trial/releases/latest/download/app-release.apk
+
+**Dependabot closeout** (in progress, 9 Dec 2026):
+- Order: #103 → #104 (eslint, lint-only) → #96 (codeql-action 3→4) → #97 (actions/checkout 4→7)
+- Note: none touch app/ so APK build does NOT fire; green CI verified between each
+- Status: in progress
 
 ---
 
