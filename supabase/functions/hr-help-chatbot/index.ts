@@ -455,27 +455,8 @@ async function handleDigest(db: ReturnType<typeof supabaseAdmin>): Promise<Respo
     }
   }
 
-  if (!pushDelivered) {
-    const resendKey = Deno.env.get('RESEND_API_KEY');
-    if (resendKey) {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${resendKey}`,
-        },
-        body: JSON.stringify({
-          from: 'Forge OS <noreply@forgeos.in>',
-          to: ['yashjmunot@gmail.com'],
-          subject: `HR Help: ${decideQs.length} decision${decideQs.length > 1 ? 's' : ''} pending`,
-          html: `<p>${digestBody.replace(/\n/g, '<br>')}</p><p>Open Forge OS to review.</p>`,
-        }),
-      }).catch(e => console.error('Email fallback failed:', e));
-    } else {
-      console.warn('Push failed and no RESEND_API_KEY — digest not delivered to device');
-    }
-  }
-
+  // Delivery log — type 'digest_delivery_log' is filtered out of the app bell;
+  // read:true ensures it never appears as an unread notification.
   await db.from('notifications').insert({
     user_id: ownerEmp.id,
     title: 'HR Help digest delivery log',
@@ -483,10 +464,10 @@ async function handleDigest(db: ReturnType<typeof supabaseAdmin>): Promise<Respo
       questions: decideQs.length,
       push_delivered: pushDelivered,
       push_error: pushError,
-      email_attempted: !pushDelivered && !!Deno.env.get('RESEND_API_KEY'),
       timestamp: new Date().toISOString(),
     }),
-    type: 'hr_help_digest_log',
+    type: 'digest_delivery_log',
+    related_entity_type: 'digest_delivery_log',
     read: true,
   }).catch(e => console.error('Delivery log insert failed:', e));
 
