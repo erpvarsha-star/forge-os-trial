@@ -15,6 +15,7 @@
 ## stays hidden — every other section works exactly as before.
 
 [build]
+  ignore = "exit 0"
   publish = "dashboard"
   command = "if [ -n \"$APPS_SCRIPT_URL\" ]; then sed -i \"s#__APPS_SCRIPT_URL__#$APPS_SCRIPT_URL#g\" dashboard/index.html && echo \"APPS_SCRIPT_URL wired into dashboard/index.html\"; else echo \"APPS_SCRIPT_URL not set — deploying with the production data panel hidden\"; fi"
 
