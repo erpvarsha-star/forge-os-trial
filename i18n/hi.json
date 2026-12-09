@@ -743,6 +743,12 @@
     "flagForReviewHint": "यह अपने आप कुछ नहीं बदलेगा — यह बाद में नियम की समीक्षा के लिए दर्ज किया जाता है। बताएं क्या गलत लग रहा है।",
     "notePlaceholder": "नोट जोड़ें",
     "pickShift": "सही शिफ्ट चुनें",
+    "selectAll": "सभी चुनें",
+    "deselectAll": "सभी अचयनित करें",
+    "approveSelected": "{{count}} चयनित स्वीकृत करें",
+    "approvingSelected": "स्वीकृत किया जा रहा है…",
+    "bulkApproveErrorTitle": "कुछ स्वीकृत नहीं हो सके",
+    "bulkApproveErrorBody": "{{count}} आइटम असफल रहे और अभी भी चयनित हैं — फिर से प्रयास करें।",
     "sourceLabels": {
       "system_inferred": "सिस्टम का अनुमान — कोई शिफ्ट तय नहीं थी",
       "system_reclassified": "सिस्टम द्वारा पुनः वर्गीकृत — ओवरटाइम, 12घं+"
