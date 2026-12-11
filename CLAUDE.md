@@ -189,3 +189,33 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
 - Owner has **no KPI tab** (redundant with `dashboard/index.html`) and **no Forms tab** (no approval above him).
 - Any new screen in a role group with a `_layout.tsx` Tabs list **must get an explicit `<Tabs.Screen>` entry**
   (real tab, or `href: null` if it's More-only) — otherwise it silently leaks into the tab bar.
+
+## Payroll — auto-clearance system (owner decisions, 11 Dec 2026, all 🔒) — full detail in November26.md
+**Problem that triggered this:** the payroll flow blocked ALL employees' pay if even one had a
+discrepancy — as of 11 Dec 2026, November salary was unpaid for everyone. Fixed by moving to
+per-employee clearance instead of an all-or-nothing gate.
+- **No HR sheet, starting December 2026** — HR's manual sheet was a one-time bootstrap to compare
+  against (see November26.md), never a recurring input. **The app (`attendance_records` +
+  `employees` + `advance_requests`) is the sole source of truth going forward.** Never build a flow
+  that waits for an HR upload again.
+- **Clear day** (payable) = check-in + checkout with `hours_worked > 4h`. **Hold** (needs HR to
+  clarify, pay later as full or half day) = `hours_worked ≤ 4h` OR no checkout at all
+  (`hours_worked IS NULL`). This is a **payroll-specific** rule — it does not change the existing
+  "no checkout = normal full day" hours-mapping/visibility convention elsewhere in this file.
+- **Pay the clear portion now, hold the disputed portion, never hold the whole person's salary**
+  for one or two bad days — the owner's explicit complaint was clean 24-of-26 days being blocked by
+  2 bad days.
+- **OT is always held**, never auto-paid — raised as a query to HR every time, but never blocks the
+  base/clear-days payment from going out.
+- **If app shows MORE present days than HR's one-time Nov sheet showed:** pay the lower (HR) figure,
+  do not auto top-up, do not hold for arrears. (Moot from December — no HR sheet to compare against.)
+- **Workers get the exact same clearance logic as staff** — no separate "trust manual sheet" carve-out.
+- **Daily-rate denominator** = `calendar_days_in_month − Fridays_in_month − public_holidays_in_month`,
+  computed live from the data every run, never hardcoded and never asked of a human.
+- **Fully automatic, 3rd of every month, 09:00 IST** — emails accounts the clear-days pay CSV and
+  HR + owner the query list (unclear days + all OT). No one presses a button for clear days to go
+  out. See PENDING.md for the build task (edge function + cron not yet written as of 11 Dec 2026).
+- **HR sheet column mapping is locked forever** (format never changes) — full blueprint in
+  November26.md §2. The one bug this session found and must never repeat: col[34] "Worked Days" is
+  a **denominator** (Present+WO+PH), not a day count — **col[28] "Present Days" is the real figure**,
+  whenever a historical HR sheet ever needs re-reading.

@@ -1,4 +1,45 @@
-# >>> RESUME STATE 9 Dec 2026 (APK-149) — READ THIS FIRST <<<
+# >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
+
+## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
+
+**Full background, the HR-sheet comparison, column blueprint and every owner decision: `November26.md`.**
+The same decisions are also locked into CLAUDE.md's new "Payroll — auto-clearance system" section —
+read that section first, it's short; November26.md is the long-form backing detail.
+
+**What happened this session:** owner uploaded 3 Nov 2026 salary CSVs (staff/consultant/worker) to
+compare against Supabase app attendance. First comparison pass used the wrong HR-sheet column
+(col[34], a denominator) — caught and corrected to col[28] (actual present days) before anything was
+sent anywhere. **Nothing was paid, nothing was sent to accounts or HR this session** — this was all
+analysis + design. Owner then walked through 4 clarifying Q&As and locked the design (see CLAUDE.md).
+
+**Build task for next session, in order:**
+1. **Write `payroll-auto-processor` edge function.** Per-employee, independent (one person's issue
+   never blocks another's). Logic exactly as CLAUDE.md's "Payroll — auto-clearance system" section
+   and November26.md §4 specify: clear day = checkout + `hours_worked > 4h`; hold = `≤4h` or no
+   checkout; OT always held/queried, never blocks; denominator computed live from calendar days −
+   Fridays − public holidays; deductions (PF/ESI/PT) from salary master; advances from
+   `advance_requests`. **No HR sheet input, ever, from December onward.**
+2. **Build email sending** — not yet built. Gmail MCP is available this session; decide (or ask
+   owner) whether the edge function should call a mailer directly (Resend, per CLAUDE.md's stack
+   table) or whether a Claude session sends on its behalf each month. Owner's intent: fully
+   automatic, "no one presses anything" — a Claude-session-in-the-loop approach does not meet that
+   bar on its own, needs a real scheduled job.
+3. **Wire the cron**: 3rd of every month, 09:00 IST (`AT TIME ZONE 'Asia/Kolkata'`, per CLAUDE.md's
+   IST rule) → runs processor → emails accounts the clear-days pay CSV + emails HR/owner the query
+   list (unclear days + all OT, by employee, with reason).
+4. **Re-run November 2026 itself** through the finished processor once built, to actually release the
+   now-overdue November salary — the figures generated this session (in November26.md §5) are
+   explicitly marked unusable (pre-dates the Q1-Q4 decisions and partly used the wrong column).
+5. **VFL1441 Jitendrasingh** needs real human investigation regardless of system — HR sheet claims
+   22 present days + 156.5 OT hours, app shows only 3 present days. Flag this one to HR/owner directly,
+   don't let the auto-processor just silently hold-and-query it like a normal case.
+
+**Scratch files from this session** (not committed, in case useful as a starting point, but the
+figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 9 Dec 2026 (APK-149) <<<
 
 ## All three features SHIPPED ✅ — APK-149 (commit 6585974, published 12:42 UTC 9 Dec 2026)
 
