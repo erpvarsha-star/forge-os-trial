@@ -185,6 +185,23 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
 - `ctc_annual` is **auto-derived = 12 × monthly total**; never typed by HR.
 - VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added.
 
+## Netlify (owner, 11 Dec 2026, 🔒)
+- **Netlify deploy previews are costing the owner's build-minute credits and must be OFF.** Two
+  sites are wired to this repo's GitHub App integration — `forge-os-review` and
+  `forge-os-dashboard` — and both auto-build a preview on **every push to any open PR**, regardless
+  of who pushed. This is Netlify's own GitHub integration firing, not something Claude calls.
+- **Claude has no tool that can stop this.** The available Netlify MCP tools
+  (`netlify-project-services-reader/updater`) cover project name/env-vars/forms/visitor-access only
+  — no "stop builds" or "unlink repository" operation exists in them. **This is a netlify.com
+  action only the owner can take**: Site settings → Build & deploy → either "Stop builds" (pauses,
+  resumable) or unlink the GitHub repo entirely (permanent) — **on both sites**, since disabling
+  only one still leaves the other firing (this is exactly what happened 11 Dec 2026 — owner had
+  disabled it once but deploy previews still fired on PR #109).
+- Until the owner confirms both sites are stopped on Netlify's side, assume every PR push will
+  still trigger two Netlify preview-deploy comments — this is expected noise, not a bug to chase
+  from the Claude side, and not something to "fix" by avoiding pushes (that breaks the
+  commit+push-every-step rule above).
+
 ## Owner tabs & navigation
 - Owner has **no KPI tab** (redundant with `dashboard/index.html`) and **no Forms tab** (no approval above him).
 - Any new screen in a role group with a `_layout.tsx` Tabs list **must get an explicit `<Tabs.Screen>` entry**
