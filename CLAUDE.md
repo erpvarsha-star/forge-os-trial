@@ -212,9 +212,16 @@ per-employee clearance instead of an all-or-nothing gate.
 - **Workers get the exact same clearance logic as staff** — no separate "trust manual sheet" carve-out.
 - **Daily-rate denominator** = `calendar_days_in_month − Fridays_in_month − public_holidays_in_month`,
   computed live from the data every run, never hardcoded and never asked of a human.
-- **Fully automatic, 3rd of every month, 09:00 IST** — emails accounts the clear-days pay CSV and
-  HR + owner the query list (unclear days + all OT). No one presses a button for clear days to go
-  out. See PENDING.md for the build task (edge function + cron not yet written as of 11 Dec 2026).
+- **Fully automatic, 3rd of every month, 09:00 IST, via pg_cron → `net.http_post`** — the exact
+  mechanism every other scheduled job in this app already uses (`mark-weekly-offs`,
+  `hr-help-investigate`, etc. — 24 live jobs, same pattern). No one presses a button for clear days
+  to be calculated. **Verified 11 Dec 2026: no outbound-email capability exists anywhere in this
+  codebase** (checked — zero Resend/SendGrid/SMTP calls in `supabase/functions/`); delivering the
+  result to HR/accounts/owner is either (a) the existing `notifications`+`push_tokens` tables
+  (already built, zero new secrets) or (b) a new Resend account + secret (genuine one-time owner
+  action — a trigger can't create that account itself). Pick one before building — see PENDING.md
+  step 3. Neither the edge function, the migration, nor the cron job has been written yet as of
+  11 Dec 2026 — this is all design, not code.
 - **HR sheet column mapping is locked forever** (format never changes) — full blueprint in
   November26.md §2. The one bug this session found and must never repeat: col[34] "Worked Days" is
   a **denominator** (Present+WO+PH), not a day count — **col[28] "Present Days" is the real figure**,
