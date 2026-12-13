@@ -203,8 +203,34 @@ tables or logic).
 
 1. ~~Exact Forge OS identities for Sanjay and the Accounts/"ssupsande" contact~~ — resolution
    method decided (Supabase query, next session); the actual lookup is still pending.
-2. ~~Escalation ladder definition~~ — **decided: reassign** (see §4 row 10). Exact SLA timing
-   (how many hours/days at each level before it reassigns) is still unspecified.
+2. ~~Escalation ladder definition~~ — **RESOLVED 14-Dec-2026**, full allocation + escalation
+   model below. Supersedes the single flat "reassign" framing in §4 row 10.
+
+   **Coverage threshold:** only accounts with overdue ≥ ₹5,00,000 enter this module at all.
+   Below that, not tracked here.
+
+   **Starting owner, by amount (accounts under 60 days overdue):**
+   - ₹5L – <10L → **Kajal** only.
+   - ≥₹10L, under 60 days → shared pool, **Kajal or Accounts (Bharat)** — auto
+     load-balanced by the system (not manually named per account).
+   - Real reassignment on SLA breach for this amount-based tier (moves to the next owner,
+     per the original decision #10 framing) — **SLA window: 24 hours**, same as the
+     Sanjeev/Fazal notify loop. One consistent 24h rule across the whole ladder.
+
+   **Starting owner, by aging bucket (overrides amount once an account crosses these ages):**
+   - 60–90 days overdue → **Sanjeev** (CON13) — **sticky**: never reassigns away from him.
+   - \>90 days overdue → **Fazal** (plant_head) — **sticky**: never reassigns away from him.
+   - For both: if 24h passes with no outcome logged, **Yash is notified** (escalation
+     visibility only) — ownership stays with Sanjeev/Fazal, and the same 24h
+     unactioned-check repeats indefinitely. This is a notify-only loop, not a handoff.
+
+   **Capacity/rotation (Kajal + Accounts tier only — does NOT apply to Sanjeev/Fazal's sticky
+   accounts):**
+   - Max **4 follow-up tasks per person per day**.
+   - **Weekly rotation**: every ≥₹5L account must be covered by its eligible owner(s) at
+     least once per 7-day window.
+   - Within each day's 4 slots, bias selection toward the **larger overdue amounts** first —
+     don't spend slots on small accounts while bigger ones in the pool are waiting.
 3. Exact scoring formula (what weighting between speed, completion rate, and ₹ recovered).
 4. Whether "Power" shares a Supabase project with Forge OS (only matters if yes).
 5. Final schema design and migration plan for the new `collections_*` tables.
