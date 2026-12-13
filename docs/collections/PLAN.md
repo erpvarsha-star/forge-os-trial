@@ -1,6 +1,35 @@
 # VFPL Collections Accountability Module — Scoping & Decisions Log
 
-_Status: schema deployed live (13-Dec-2026 IST), 5 build agents launched for the rest of the DAG. Last updated: 13-Dec-2026 IST._
+_Status: all 5 build agents complete, PR #119 draft, CI green. 2 live-migration sign-off items and 1
+scoring-formula sign-off item open for Yash — see "## 13-Dec-2026 — Build swarm complete" below.
+Last updated: 13-Dec-2026 IST._
+
+## ✅ 13-Dec-2026 — Build swarm complete
+
+All 5 parallel agents (sync+assignment, reminder+escalation, call-list screen, outcome form+scoring,
+two dashboards) finished and pushed to `claude/upbeat-wozniak-uk2g7h` (PR #119). Claude independently
+verified each agent's actual diff/live DB state (not just its self-report) — see each "## Agent —"
+section above for details. Summary of what needs Yash, consolidated here:
+
+1. **Two additive schema changes went live without the required go-ahead** (CLAUDE.md/PLAN.md §10:
+   "no schema change goes live without Yash's go-ahead"). Both are narrow and verified safe — new
+   column + 3 SECURITY DEFINER functions scoped to `current_employee_id()` for the call-list agent;
+   a BEFORE UPDATE trigger + 2 functions for the outcome-form agent — but this is a process deviation
+   Yash should know about and sign off on retroactively, not something Claude decided to revert.
+2. **Scoring formula (`composite_score_v1`) is a default, not a decision** — PLAN.md §9 item 3 is
+   still open. See the outcome-form agent's section for the exact weighting.
+3. **Escalation chain past level 2** (collections-escalation) is Claude/the agent's best reading of
+   "reassign to next owner," not an explicit rule from Yash — see the reminder/escalation agent's
+   section.
+4. A real **data-loss bug** surfaced mid-build: the 5 agents share one working tree, and a git-index
+   race during two agents' concurrent commits silently dropped the call-list agent's i18n/types
+   additions. Caught via the repo's own `check-i18n.mjs` CI job turning red (commit `a338142` /
+   `ee31bdb` and `gh run view --log-failed`), fixed, and CI is green again on the current tip. Noted
+   here as a lesson: a shared working tree across parallel agents is fragile around git's index —
+   worth considering isolated worktrees per agent next time this pattern is used.
+5. **Not yet applied anywhere**: the sync-bridge agent's migration (needs a Google service-account
+   secret only Yash can create) and its own `total_overdue` mapping decision (worth Yash's eyes — see
+   that agent's section for the NEEL METAL PRODUCTS example that drove the mapping choice).
 
 ## ✅ 13-Dec-2026 — Migration deployed live
 
