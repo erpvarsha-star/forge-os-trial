@@ -1,7 +1,24 @@
 # VFPL Collections Accountability Module — Scoping & Decisions Log
 
-_Status: scoping complete, build not started. Last updated: 2026-12-14._
+_Status: scoping complete, build not started. Last updated: 14-Dec-2026, 02:24 IST._
 _This file exists because the scoping conversation ran long — read this instead of re-deriving context._
+
+---
+
+## 🚀 SESSION START — do this first, in this order
+
+1. **Query the Forge OS Supabase project (read-only) for the real roster.** Yash approved
+   Supabase access on 14-Dec-2026. Look up `employees` for everyone in Aurangabad plus Kajal's
+   record, to resolve the two still-unnamed identities: "Sanjay" and the Accounts/"ssupsande"
+   escalation contact (§5). This was deliberately deferred out of the prior session — do it
+   first here, before anything else.
+2. Once identities are resolved, get Yash's sign-off on the final `collections_*` schema
+   (§8/§9) — still not designed, only planned.
+3. Only after 1–2: start building. Nothing in this module has been coded yet.
+
+Do **not** re-litigate anything already in §4 (Decisions locked) — those are closed. Do **not**
+touch any live Forge OS table outside read-only `employees` lookups without explicit sign-off
+(§10 guardrails still apply).
 
 ---
 
@@ -58,6 +75,8 @@ receivables and drafts escalation emails. Two separate problems surfaced:
 | 6 | Assignment integrity | One open task per overdue customer, owned by exactly one person at a time — no two people calling/reminding the same customer |
 | 7 | Accountability mechanism | Every task closes with a mandatory outcome/feedback entry; from that, each person gets a monitored, scored record of whether they're doing their job |
 | 8 | Reporting | Two dashboards: (a) a live "today's board" showing who has ticked off what, (b) a trend/improvement-graph dashboard tracking whether the system is working over time |
+| 9 | Identity resolution method | Yash approved Supabase read access to the Forge OS project — query it directly for Sanjay/Accounts-contact emp codes rather than waiting on names (deferred to next session, see SESSION START above) |
+| 10 | Escalation ladder behavior | **Reassign** — an unactioned task past its SLA window moves to the next owner (not just a repeated notification in place); see updated DIAGRAMS.md §2–3 |
 
 ## 5. People & ownership
 
@@ -67,12 +86,13 @@ receivables and drafts escalation emails. Two separate problems surfaced:
   reminder flow. User has confirmed all three named people (Kajal, Sanjay, and the
   Accounts/escalation contact the sheet refers to as "ssupsande") **are already Forge OS
   users** — one based in Pune, two in Aurangabad.
-- **Still open**: exact employee codes/names for Sanjay and for the Accounts/"ssupsande"
-  contact have not been given yet (only "1 in Pune, 2 in Aurangabad" so far — Kajal is the
-  Pune one, so the two Aurangabad-based people are Sanjay and the Accounts/escalation
-  contact). These need to be confirmed — either the user supplies the exact names/employee
-  codes, or Supabase read access to the Forge OS project is given so the roster can be
-  queried directly — before task-assignment can be wired to real accounts.
+- **Still open, but path cleared**: exact employee codes/names for Sanjay and for the
+  Accounts/"ssupsande" contact have not been given yet (only "1 in Pune, 2 in Aurangabad" so
+  far — Kajal is the Pune one, so the two Aurangabad-based people are Sanjay and the
+  Accounts/escalation contact). Yash approved Supabase read access on 14-Dec-2026 to resolve
+  this by querying the live `employees` table directly instead of waiting on names. **This
+  query was deliberately not run in the scoping session — it is the first action of the next
+  session** (see SESSION START at the top of this file).
 
 ## 6. Requirements (confirmed, to build against)
 
@@ -126,6 +146,10 @@ tables or logic).
   `NeedsYourCallReview.tsx`) as the template for the per-person collections call list screen.
 - The per-role badge/action-count system (`useActionCountsStore`, `my_action_counts()` RPC)
   to surface "you have N overdue calls" on the home screen each person already opens daily.
+- **Possible reuse, unverified**: Forge OS's live schema already has an `email_tasks` table
+  (per `CLAUDE.md`'s authoritative table list). Its actual shape is unknown — check it next
+  session before building a parallel send/track mechanism for §12's confirmation/follow-up
+  messages; it may already be most of what's needed.
 
 **Built new, isolated:**
 - `collections_customers`, `collections_tasks`, `collections_outcomes` tables (names
@@ -137,15 +161,19 @@ tables or logic).
 
 ## 9. Open items / not yet decided
 
-1. Exact Forge OS identities (employee codes) for Sanjay and the Accounts/"ssupsande"
-   contact.
-2. Escalation ladder definition: if a task isn't actioned within X hours/days, does it
-   auto-reassign, notify the owner (Yash), or just turn red on the dashboard?
+1. ~~Exact Forge OS identities for Sanjay and the Accounts/"ssupsande" contact~~ — resolution
+   method decided (Supabase query, next session); the actual lookup is still pending.
+2. ~~Escalation ladder definition~~ — **decided: reassign** (see §4 row 10). Exact SLA timing
+   (how many hours/days at each level before it reassigns) is still unspecified.
 3. Exact scoring formula (what weighting between speed, completion rate, and ₹ recovered).
 4. Whether "Power" shares a Supabase project with Forge OS (only matters if yes).
 5. Final schema design and migration plan for the new `collections_*` tables.
 6. The separate, independent fix for 3-tier email sender routing in the Google Sheets
    Collections Engine — blocked on obtaining the actual live Apps Script source.
+7. Whether the §12 confirmation/follow-up messaging (the deterministic part) ships in v1 or
+   right after — recommended: fold into v1, it's cheap once the schema exists (see §12).
+8. §12's reminder timing rule (fixed N days before promise-to-pay date, or configurable) and
+   message drafting approach (fixed templates vs. AI-drafted per message) — not yet decided.
 
 ## 10. Explicit guardrails carried over from the parent conversation
 
@@ -157,12 +185,51 @@ tables or logic).
 
 ## 11. Next steps
 
-1. Resolve open item #1 (identities) so real `assigned_to` values exist.
-2. Get agreement on the escalation ladder (open item #2) and scoring formula (open item #3).
-3. Draft the `collections_*` schema and the escalation edge function, present for review
-   before applying any migration.
-4. Separately: obtain the live Collections Engine Apps Script source to safely patch the
+1. Query Forge OS Supabase (read-only) for the Sanjay/Accounts-contact identities — **first
+   action of the next session** (see SESSION START at the top).
+2. Get agreement on exact SLA timing for the reassign ladder (open item #2) and the scoring
+   formula (open item #3).
+3. Check the existing `email_tasks` table's shape before designing §12's send/track mechanism.
+4. Draft the `collections_*` schema (including §12's fields: promise-to-pay confirmation
+   sent/follow-up sent flags) and the escalation edge function, present for review before
+   applying any migration.
+5. Separately: obtain the live Collections Engine Apps Script source to safely patch the
    3-tier sender routing.
 
 See `docs/collections/DIAGRAMS.md` for the visual build plan (DAG, process flow, decision
-logic, and system architecture).
+logic, system architecture, and the new §12 message-sequence diagram).
+
+## 12. Proposed addition: per-customer follow-up agent (raised 14-Dec-2026, not yet built)
+
+**The idea, in Yash's words (example given):** map each customer's payment pattern and
+response behaviour, and automate the communication that follows a logged promise, not just
+the initial call. Concretely: a customer tells Kajal "we'll pay Thursday" and Kajal logs that
+outcome →
+
+1. System auto-sends the customer a thank-you/confirmation message immediately.
+2. System auto-sends a follow-up before the promised date ("as per your commitment, awaiting
+   confirmation of transfer") — example given was a Wednesday nudge for a Thursday promise.
+3. A verification task is created for Kajal/Sanjay/Accounts to confirm, on/after Thursday,
+   whether the payment actually arrived — closing the loop and putting it on record either way.
+
+**Assessment — this is two genuinely different pieces, and they should not be built as one:**
+
+- **(a) Scripted follow-up messaging** (thank-you on commitment → pre-date reminder →
+  post-date verification task). This is deterministic: timers and templated messages driven
+  off `collections_outcomes.promise_to_pay_date`, a field the schema already needs (§6/§8).
+  No AI/ML required. **Recommendation: build this as part of v1** — it directly delivers "get
+  it on record" and is low-risk, since it only fires off data a human already logged.
+- **(b) Mapping each customer's payment pattern and response behaviour.** This is a genuine
+  candidate for an actual predictive model — unlike the DAG/decision-tree/network diagrams in
+  `DIAGRAMS.md`, which are stylistic stand-ins for a system with no ML in it, this piece
+  really could use one (e.g. a classifier over `collections_outcomes` history: does this
+  customer reliably honour promised dates, average days late, which person/channel gets the
+  fastest response — a random forest would be a perfectly reasonable literal choice here).
+  **Recommendation: do not build this yet.** There is no outcome history — the system doesn't
+  exist yet — and a model trained on zero data is a prop, not an aid. Revisit once 2–3 months
+  of real `collections_outcomes` data has accumulated.
+
+**Still needs a decision from Yash** (open items #7–8): whether (a) ships in v1 or immediately
+after, the exact reminder timing rule, and whether message text is fixed templates or
+AI-drafted per interaction (drafting itself is trivial either way — the open question is tone/
+personalization, not feasibility).

@@ -56,7 +56,7 @@ flowchart TD
     W --> X[Owner opens call list<br/>NeedsYourCall-style screen]
     X --> Y{Owner calls customer<br/>within SLA window?}
     Y -- No, SLA breached --> Z[Escalation job fires]
-    Z --> Z1[Reassign and/or notify Accounts/Owner<br/>exact rule: open item]
+    Z --> Z1[REASSIGN to next owner in ladder<br/>+ notify both old and new owner<br/>exact SLA timing: open item]
     Z1 --> X
     Y -- Yes --> AA[Owner logs mandatory outcome:<br/>reached / no-answer / promise-to-pay / dispute]
     AA --> AB[Task closed, outcome stored<br/>in collections_outcomes]
@@ -85,9 +85,9 @@ flowchart TD
     R4 -- No --> R6[Assign to current owner<br/>Kajal / Sanjay / Accounts]
     R5 -- No --> R7[Leave with current owner]
     R5 -- Yes --> R8{Escalation level<br/>reached?}
-    R8 -- Level 1 --> R9[Notify current owner again<br/>+ flag on dashboard]
-    R8 -- Level 2 --> R10[Notify Accounts / manager]
-    R8 -- Level 3 / final --> R11[Notify Owner Yash directly]
+    R8 -- Level 1 --> R9[REASSIGN to next person in rotation<br/>+ flag on dashboard]
+    R8 -- Level 2 --> R10[REASSIGN to Accounts / manager]
+    R8 -- Level 3 / final --> R11[Escalate to Owner Yash directly<br/>no further reassignment]
     R6 --> R12[Owner logs outcome]
     R12 --> R13{Promise-to-pay<br/>date passed & unpaid?}
     R13 -- Yes --> R4
@@ -95,7 +95,8 @@ flowchart TD
 ```
 
 Exact thresholds for Level 1/2/3 (how many hours or days at each stage) are an open item —
-this tree shows the shape of the logic, not final numbers.
+this tree shows the shape of the logic, not final numbers. Escalation behavior itself (reassign,
+not just re-notify) was decided 14-Dec-2026 — see PLAN.md §4 row 10.
 
 ---
 
@@ -144,3 +145,34 @@ The one undesigned edge — **Collections Engine sheet → Forge OS `collections
 is the data bridge not yet built. Options (not yet decided): a scheduled Apps Script push to a
 Forge OS edge function, or Forge OS pulling from the Google Sheet on a timer. To be settled
 when schema design starts (DAG node D).
+
+---
+
+## 5. Proposed — promise-to-pay confirmation & follow-up sequence
+
+_(PLAN.md §12, raised 14-Dec-2026, not yet built. This is the deterministic half — §12 part
+(a) — recommended for v1. The pattern-mapping half, §12 part (b), has no diagram because
+there's nothing to draw yet: it needs months of real outcome data before a model is designed.)_
+
+```mermaid
+sequenceDiagram
+    participant Owner as Kajal / Sanjay / Accounts
+    participant Sys as Collections system
+    participant Cust as Customer
+
+    Owner->>Sys: Log outcome: "promise-to-pay, Thursday"
+    Sys->>Cust: Auto thank-you / confirmation message (immediate)
+    Note over Sys: Timer set for N days before<br/>promised date (N: open item)
+    Sys->>Cust: Auto follow-up: "as per your commitment,<br/>awaiting confirmation of transfer"
+    Note over Sys: On/after promised date
+    Sys->>Owner: Verification task: "did Thursday's<br/>promise come in or not?"
+    Owner->>Sys: Logs actual result: paid / not paid
+    alt Paid
+        Sys->>Sys: Close cycle for this customer
+    else Not paid
+        Sys->>Sys: Re-open as a new/escalated task<br/>(feeds back into DAG node H / escalation ladder)
+    end
+```
+
+Open items this diagram depends on: the exact reminder-timing rule (N), and whether message
+text is a fixed template or drafted per interaction (PLAN.md §9 item 8).
