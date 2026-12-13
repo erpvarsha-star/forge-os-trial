@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge OS — Collections Today</title>
+<!--
+  Forge OS — Collections Accountability Module — Live operational board
+  =======================================================================
+  "Who has done their job today" — one row per collections owner (Kajal,
+  Sanjeev/"Sanjay", Bharat/Accounts, Fazal), showing how many of their
+  currently-open collections tasks are still open vs. how many they closed
+  today, plus the individual open tasks underneath so a breach is visible,
+  not just a number.
+
+  Companion to dashboard/index.html (same file-less, build-less, vanilla-JS
+  pattern, same login, same RLS-backed data access — see that file's header
+  comment for the full rationale) and to dashboard/collections-trends.html
+  (the "does this work over time" view). See docs/collections/PLAN.md §6
+  and DIAGRAMS.md §2 for what this screen is answering.
+
+  SCORING RECONCILIATION NOTE (read before changing the math below)
+    As of when this file was written, no collections_person_scorecard (or
+    similarly named) view/function existed yet in the live schema — a
+    separate agent owns that scoring formula (PLAN.md §9 item 3). The
+    "open now / closed today" counts below are this file's OWN direct
+    aggregation over collections_tasks/collections_outcomes, not a call
+    into that view. If/when the scoring view lands, reconcile: either this
+    page starts reading its per-person daily figures (preferred — one
+    source of truth), or, if its grain is different (e.g. lifetime score
+    rather than today-only), keep this page's own "today" math but make
+    sure the two never visibly disagree on the same number.
+
+  WHO CAN SEE THIS
+    Same login as the app (employee code/mobile + PIN), same RLS. The role
+    check below is a courtesy, not the security boundary: owner, plant_head,
+    or the Accounts-department manager (checked dynamically by
+    role='manager' AND department='Accounts' — never a hardcoded emp_code,
+    per CLAUDE.md's Accounts-stage rule). Kajal and Sanjeev work from the
+    in-app call-list screen, not this board.
+-->
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --line:#e5e7eb; --line-strong:#d1d5db;
+    --ink:#111827; --ink-2:#4b5563; --ink-3:#9ca3af;
+    --brand:#E65C00; --brand-soft:#fff3ea;
+    --good:#16a34a; --good-soft:#f0fdf4;
+    --warn:#d97706; --warn-soft:#fffbeb;
+    --bad:#dc2626; --bad-soft:#fef2f2;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --surface:#171a21; --line:#262b36; --line-strong:#333a48;
+      --ink:#f3f4f6; --ink-2:#b6bcc8; --ink-3:#7b8394;
+      --brand:#ff7a2f; --brand-soft:#2a1a10;
+      --good:#4ade80; --good-soft:#10231a;
+      --warn:#fbbf24; --warn-soft:#241d0e;
+      --bad:#f87171; --bad-soft:#2a1416;
+      --shadow:0 1px 2px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1300px;margin:0 auto;padding:20px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  h2{font-size:14px;margin:0 0 12px;letter-spacing:-.01em}
+  .muted{color:var(--ink-2)}
+  .dim{color:var(--ink-3);font-size:12px}
+  a{color:var(--brand)}
+
+  .topbar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;box-shadow:var(--shadow);margin-bottom:16px;
+  }
+  .logo{
+    width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
+    display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;
+  }
+  .spacer{flex:1}
+  button{
+    font:inherit;font-weight:600;cursor:pointer;border-radius:9px;
+    border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+    padding:8px 13px;transition:filter .12s;
+  }
+  button:hover:not(:disabled){filter:brightness(.97)}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  input{
+    font:inherit;padding:9px 11px;border-radius:9px;
+    border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);width:100%;
+  }
+  input:focus{outline:2px solid var(--brand);outline-offset:-1px}
+
+  .grid{display:grid;gap:14px;margin-bottom:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:var(--shadow);min-width:0;
+  }
+  .kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:700}
+  .kpi .value{font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:6px}
+  .kpi .sub{font-size:12px;color:var(--ink-2);margin-top:2px}
+  .kpi.good .value{color:var(--good)} .kpi.warn .value{color:var(--warn)} .kpi.bad .value{color:var(--bad)}
+
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:700}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:var(--bg)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill.good{background:var(--good-soft);color:var(--good)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.flat{background:var(--bg);color:var(--ink-2)}
+
+  .bar{height:7px;border-radius:999px;background:var(--line);overflow:hidden;min-width:70px}
+  .bar>span{display:block;height:100%;border-radius:999px;background:var(--brand)}
+
+  .login{max-width:380px;margin:8vh auto;}
+  .login .card{padding:26px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:5px}
+  .error{background:var(--bad-soft);color:var(--bad);padding:10px 12px;border-radius:9px;font-size:13px;margin-bottom:12px}
+  .hidden{display:none !important}
+  .row{display:flex;gap:8px;align-items:center}
+  .empty{padding:22px;text-align:center;color:var(--ink-3);font-size:13px}
+  @media print{ .no-print{display:none!important} body{background:#fff} .card{box-shadow:none} }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="login" class="login">
+  <div class="card">
+    <div class="row" style="gap:11px;margin-bottom:18px">
+      <div class="logo">VF</div>
+      <div>
+        <h1>Forge OS</h1>
+        <div class="dim">Collections — Today · Varsha Forgings</div>
+      </div>
+    </div>
+    <div id="loginError" class="error hidden"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="identifier">Employee code or mobile</label>
+        <input id="identifier" autocomplete="username" placeholder="VFL1001" required>
+      </div>
+      <div class="field">
+        <label for="pin">PIN</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••" required>
+      </div>
+      <button class="primary" style="width:100%" id="loginBtn" type="submit">Sign in</button>
+    </form>
+    <p class="dim" style="margin:14px 0 0">
+      Same login as the app. This page shows only what your own account is
+      allowed to see.
+    </p>
+  </div>
+</div>
+
+<!-- ================= DASHBOARD ================= -->
+<div id="app" class="wrap hidden">
+
+  <div class="topbar no-print">
+    <div class="logo">VF</div>
+    <div>
+      <h1>Collections — Today</h1>
+      <div class="dim" id="whoami"></div>
+      <div class="dim" id="dataAsOf"></div>
+    </div>
+    <div class="spacer"></div>
+    <a href="collections-trends.html">Trends →</a>
+    <button id="refreshBtn">Refresh</button>
+    <button id="logoutBtn">Sign out</button>
+  </div>
+
+  <div id="notice" class="hidden"></div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0">Who has done their job today</h2>
+      <div class="spacer"></div>
+      <span class="dim">closed vs. still open, right now</span>
+    </div>
+    <div class="scroll"><div id="peopleTable"></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0">Open tasks right now</h2>
+      <div class="spacer"></div>
+      <span class="dim" id="openCount"></span>
+    </div>
+    <div class="scroll"><div id="openTable"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0">Closed today</h2>
+      <div class="spacer"></div>
+      <span class="dim" id="closedCount"></span>
+    </div>
+    <div class="scroll"><div id="closedTable"></div></div>
+  </div>
+
+  <p class="dim" id="footer" style="margin-top:18px"></p>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG — same publishable key/class of credential as the app and as
+   dashboard/index.html. It reads nothing on its own; every table below is
+   behind RLS and needs a real signed-in user. Never put a service_role or
+   sb_secret_ key in this file.
+   ============================================================ */
+const SUPABASE_URL = 'https://odfwtdpvpfzdrznvurru.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_fBg7fdYlGBGvDrvGVjJumQ_qzN4hJSf';
+
+/* Named collections owners (PLAN.md §5) — always shown on the board even
+   with zero tasks today, so an empty queue reads as "nothing to do" rather
+   than "person is missing." Looked up by emp_code at load time (a display
+   convenience, not a policy decision) — the actual escalation ladder's
+   Accounts stage stays dynamic (role='manager' AND department='Accounts'),
+   never a hardcoded emp_code, per CLAUDE.md. Any OTHER employee who turns
+   up as an assignee in collections_tasks (e.g. a future ladder change) is
+   still added to the board below, so this list is a floor, not a ceiling. */
+const NAMED_OWNERS = ['VFL1567', 'CON13', 'VFL5462', 'VFL1386'];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => (
+  { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+));
+const inr = (n) => (n == null || isNaN(n)) ? '—' : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+let session = null;
+let me = null;
+let DATA = {};
+
+/* ---------- IST helpers (lib/istDate.ts's rule, re-derived for a
+   build-less static page — never a plain new Date()/local getter for
+   "today" or any date-boundary comparison). ---------- */
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+const istNow = () => new Date(Date.now() + IST_OFFSET_MS);
+const toIST = (ts) => new Date(new Date(ts).getTime() + IST_OFFSET_MS);
+const istDate = (d = istNow()) => d.toISOString().slice(0, 10);
+const istDateOf = (ts) => ts ? istDate(toIST(ts)) : null;
+const IST_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const formatISTStamp = (d) => ({
+  date: `${d.getUTCDate()} ${IST_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
+  time: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`,
+});
+
+/* ---------- REST ---------- */
+async function api(path, opts = {}) {
+  const res = await fetch(SUPABASE_URL + path, {
+    ...opts,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + (session ? session.access_token : SUPABASE_KEY),
+      'Content-Type': 'application/json',
+      ...(opts.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!res.ok) {
+    const msg = (body && (body.message || body.error_description || body.error)) || res.status;
+    throw new Error(msg);
+  }
+  return body;
+}
+const select = (table, query) => api(`/rest/v1/${table}?${query}`);
+
+/* ---------- LOGIN (identical flow to dashboard/index.html) ---------- */
+async function signIn(identifier, pin) {
+  const email = await api('/rest/v1/rpc/resolve_login_identifier', {
+    method: 'POST',
+    body: JSON.stringify({ identifier: identifier.trim() }),
+  });
+  if (!email) throw new Error('No employee found with that code or mobile number.');
+
+  session = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: JSON.stringify({ email, password: pin }),
+  });
+
+  const rows = await select('employees', `auth_user_id=eq.${session.user.id}&select=*`);
+  me = rows && rows[0];
+  if (!me) throw new Error('Signed in, but no employee record is linked to this login.');
+
+  localStorage.setItem('forgeos.collections.session', JSON.stringify(session));
+}
+
+function signOut() {
+  localStorage.removeItem('forgeos.collections.session');
+  session = null; me = null;
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+}
+
+/* Owner / plant_head / Accounts-department manager only. Dynamic Accounts
+   check (never a hardcoded emp_code) per CLAUDE.md. Not the security
+   boundary — RLS is; this only decides whether to show the page. */
+function isAllowed(emp) {
+  if (!emp) return false;
+  if (emp.role === 'owner' || emp.role === 'plant_head') return true;
+  if (emp.role === 'manager' && emp.department === 'Accounts') return true;
+  return false;
+}
+
+/* ---------- LOAD ---------- */
+async function loadAll() {
+  const today = istDate();
+  const safe = (p) => p.catch(e => { console.warn(e); return []; });
+
+  const [employees, tasks, customers, outcomes] = await Promise.all([
+    safe(select('employees', `emp_code=in.(${NAMED_OWNERS.join(',')})&select=id,emp_code,name,role,department`)),
+    safe(select('collections_tasks', 'select=*')),
+    safe(select('collections_customers', 'select=id,customer_name,total_overdue,is_disputed')),
+    safe(select('collections_outcomes', 'select=task_id,outcome_type,notes,created_at&order=created_at.desc')),
+  ]);
+
+  const fetchedAt = istNow();
+  DATA = { employees, tasks, customers, outcomes, today, fetchedAt };
+  render();
+}
+
+/* ---------- RENDER ---------- */
+function render() {
+  const stamp = formatISTStamp(DATA.fetchedAt);
+  $('dataAsOf').textContent = `Data as of ${stamp.date}, ${stamp.time} IST · "today" = ${DATA.today}`;
+
+  const custById = new Map(DATA.customers.map(c => [c.id, c]));
+
+  // Employee roster: the four named owners, plus anyone else who actually
+  // shows up as an assignee (future-proofing a ladder change) — a person
+  // who is only in collections_tasks and not yet resolved by name still
+  // gets a row, labeled by whatever the task carries, rather than being
+  // silently dropped from the board.
+  const empById = new Map(DATA.employees.map(e => [e.id, e]));
+  const assigneeIds = new Set(DATA.tasks.map(t => t.assigned_to).filter(Boolean));
+  for (const id of assigneeIds) {
+    if (!empById.has(id)) empById.set(id, { id, emp_code: '—', name: `(unresolved: ${id.slice(0, 8)}…)`, role: '—', department: '—' });
+  }
+  // Always include the four named owners even with zero tasks.
+  const roster = [...empById.values()];
+
+  const openTasks = DATA.tasks.filter(t => t.status === 'open');
+  const closedToday = DATA.tasks.filter(t => t.status === 'closed' && istDateOf(t.closed_at) === DATA.today);
+  const pastSlaNow = openTasks.filter(t => new Date(t.sla_deadline).getTime() < Date.now());
+
+  // ---- KPIs ----
+  const totalForToday = openTasks.length + closedToday.length;
+  const pctDone = totalForToday ? (closedToday.length / totalForToday) * 100 : 0;
+  const openAmount = openTasks.reduce((s, t) => s + Number(custById.get(t.customer_id)?.total_overdue || 0), 0);
+
+  const kpi = (label, value, sub, cls = '') => `<div class="card kpi ${cls}">
+    <div class="label">${esc(label)}</div><div class="value">${value}</div>
+    ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>`;
+  $('kpis').innerHTML =
+    kpi('Open right now', openTasks.length, `${inr(openAmount)} overdue in the open queue`) +
+    kpi('Closed today', closedToday.length, 'outcome logged since midnight IST') +
+    kpi('% done today', `${pctDone.toFixed(0)}%`, `${closedToday.length} of ${totalForToday} touched today`, pctDone >= 75 ? 'good' : pctDone >= 40 ? 'warn' : 'bad') +
+    kpi('Past SLA, still open', pastSlaNow.length, pastSlaNow.length ? 'escalation job should act on these' : 'nobody is overdue on SLA', pastSlaNow.length ? 'bad' : 'good');
+
+  renderPeopleTable(roster, openTasks, closedToday, custById);
+  renderOpenTable(openTasks, custById, empById);
+  renderClosedTable(closedToday, custById, empById);
+
+  $('footer').textContent =
+    `${DATA.tasks.length} collections_tasks row(s) total, ${DATA.customers.length} collections_customers row(s). ` +
+    `"Closed today"/"open now" are this page's own aggregation, not yet a shared scoring view — see the ` +
+    `reconciliation note in this file's header comment.`;
+}
+
+function renderPeopleTable(roster, openTasks, closedToday, custById) {
+  const rows = roster.map(emp => {
+    const open = openTasks.filter(t => t.assigned_to === emp.id);
+    const closed = closedToday.filter(t => t.assigned_to === emp.id);
+    const total = open.length + closed.length;
+    const pct = total ? (closed.length / total) * 100 : null;
+    const amount = open.reduce((s, t) => s + Number(custById.get(t.customer_id)?.total_overdue || 0), 0);
+    const pastSla = open.filter(t => new Date(t.sla_deadline).getTime() < Date.now()).length;
+    const pillCls = pct == null ? 'flat' : pct >= 75 ? 'good' : pct >= 40 ? 'warn' : 'bad';
+    return { emp, open: open.length, closed: closed.length, pct, amount, pastSla, pillCls };
+  }).sort((a, b) => b.open - a.open);
+
+  if (!rows.length) { $('peopleTable').innerHTML = '<div class="empty">No employees resolved for the named collections owners yet.</div>'; return; }
+
+  $('peopleTable').innerHTML = `<table><thead><tr>
+      <th>Person</th><th>Role</th><th class="num">Open now</th><th class="num">Closed today</th>
+      <th>% done today</th><th class="num">Past SLA</th><th class="num">₹ overdue in queue</th>
+    </tr></thead><tbody>` +
+    rows.map(r => `<tr>
+        <td>${esc(r.emp.name)}<div class="dim">${esc(r.emp.emp_code)}</div></td>
+        <td class="dim">${esc((r.emp.role || '—').replace(/_/g, ' '))}${r.emp.department && r.emp.department !== '—' ? ` · ${esc(r.emp.department)}` : ''}</td>
+        <td class="num">${r.open}</td>
+        <td class="num">${r.closed}</td>
+        <td><span class="pill ${r.pillCls}">${r.pct == null ? 'no tasks today' : r.pct.toFixed(0) + '%'}</span></td>
+        <td class="num">${r.pastSla ? `<span class="pill bad">${r.pastSla}</span>` : '0'}</td>
+        <td class="num">${inr(r.amount)}</td>
+      </tr>`).join('') + '</tbody></table>';
+}
+
+function renderOpenTable(openTasks, custById, empById) {
+  $('openCount').textContent = `${openTasks.length} open`;
+  if (!openTasks.length) { $('openTable').innerHTML = '<div class="empty">No open collections tasks. Either the queue is clear, or the sync/assignment job has not populated it yet (collections_tasks has 0 rows until that lands — see PLAN.md DAG node H).</div>'; return; }
+
+  const rows = [...openTasks].sort((a, b) => new Date(a.sla_deadline) - new Date(b.sla_deadline));
+  $('openTable').innerHTML = `<table><thead><tr>
+      <th>Customer</th><th class="num">Overdue</th><th>Assigned to</th><th>Level</th>
+      <th>Opened</th><th>SLA deadline</th><th>Status</th>
+    </tr></thead><tbody>` +
+    rows.map(t => {
+      const cust = custById.get(t.customer_id) || {};
+      const emp = empById.get(t.assigned_to) || {};
+      const breached = new Date(t.sla_deadline).getTime() < Date.now();
+      const sticky = t.is_sticky ? ' · sticky' : '';
+      return `<tr>
+        <td>${esc(cust.customer_name || '—')}${cust.is_disputed ? ' <span class="pill warn">disputed</span>' : ''}</td>
+        <td class="num">${inr(cust.total_overdue)}</td>
+        <td>${esc(emp.name || '—')}</td>
+        <td class="dim">L${t.current_level}${sticky}</td>
+        <td class="dim">${istDateOf(t.opened_at) || '—'}</td>
+        <td class="dim">${t.sla_deadline ? new Date(t.sla_deadline).toISOString().slice(0, 16).replace('T', ' ') : '—'}</td>
+        <td>${breached ? '<span class="pill bad">past SLA</span>' : '<span class="pill good">on track</span>'}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+function renderClosedTable(closedToday, custById, empById) {
+  $('closedCount').textContent = `${closedToday.length} closed today`;
+  if (!closedToday.length) { $('closedTable').innerHTML = '<div class="empty">Nobody has closed a collections task yet today.</div>'; return; }
+
+  const outcomeByTask = new Map();
+  for (const o of DATA.outcomes) if (!outcomeByTask.has(o.task_id)) outcomeByTask.set(o.task_id, o);
+
+  const rows = [...closedToday].sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at));
+  $('closedTable').innerHTML = `<table><thead><tr>
+      <th>Customer</th><th class="num">Overdue</th><th>Closed by</th><th>Outcome</th><th>Closed at (IST)</th>
+    </tr></thead><tbody>` +
+    rows.map(t => {
+      const cust = custById.get(t.customer_id) || {};
+      const emp = empById.get(t.assigned_to) || {};
+      const outcome = outcomeByTask.get(t.id);
+      const ts = toIST(t.closed_at);
+      const time = `${String(ts.getUTCHours()).padStart(2, '0')}:${String(ts.getUTCMinutes()).padStart(2, '0')}`;
+      return `<tr>
+        <td>${esc(cust.customer_name || '—')}</td>
+        <td class="num">${inr(cust.total_overdue)}</td>
+        <td>${esc(emp.name || '—')}</td>
+        <td class="dim">${esc((outcome?.outcome_type || '—').replace(/_/g, ' '))}</td>
+        <td class="dim">${time}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+function flash(msg, kind = 'ok') {
+  const n = $('notice');
+  n.textContent = msg;
+  n.className = kind === 'ok' ? 'ok' : 'error';
+  setTimeout(() => n.classList.add('hidden'), 4000);
+}
+
+async function start() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('whoami').textContent = `${me.name} · ${me.role.replace(/_/g, ' ')}`;
+
+  if (!isAllowed(me)) {
+    $('app').innerHTML = `<div class="card" style="margin-top:40px">
+      <h2>This dashboard is for the owner, plant head, or Accounts</h2>
+      <p class="muted">You are signed in as ${esc(me.name)} (${esc((me.role || '').replace(/_/g, ' '))}).
+      This board is whole-queue management visibility, which your account is not meant to see.
+      Use the Forge OS app's call-list screen instead.</p>
+      <button onclick="location.reload()">Back to sign in</button></div>`;
+    localStorage.removeItem('forgeos.collections.session');
+    return;
+  }
+  await loadAll();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('forgeos.collections.session');
+  if (saved) {
+    try {
+      session = JSON.parse(saved);
+      select('employees', `auth_user_id=eq.${session.user.id}&select=*`)
+        .then(rows => { me = rows && rows[0]; if (me) start(); else signOut(); })
+        .catch(() => signOut());
+    } catch { signOut(); }
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginError').classList.add('hidden');
+    $('loginBtn').disabled = true;
+    try {
+      await signIn($('identifier').value, $('pin').value);
+      await start();
+    } catch (err) {
+      $('loginError').textContent = err.message || 'Could not sign in.';
+      $('loginError').classList.remove('hidden');
+    } finally {
+      $('loginBtn').disabled = false;
+    }
+  });
+
+  $('refreshBtn').addEventListener('click', () => loadAll().then(() => flash('Refreshed.')).catch(e => flash(e.message, 'error')));
+  $('logoutBtn').addEventListener('click', signOut);
+});
+</script>
+</body>
+</html>
