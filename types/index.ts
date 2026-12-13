@@ -115,6 +115,30 @@ export interface NeedsYourCallShiftItem {
   shift_id: string
 }
 
+// Collections Accountability Module — row shape returned by
+// collections_call_list_for_me() (supabase/migrations/20261215_collections_call_list.sql).
+// current_level: 1=Kajal, 2=Accounts(Bharat), 3=Sanjeev (sticky), 4=Fazal
+// (sticky), 5=Yash/owner (escalation visibility only, never a call-list caller).
+// See app/(worker|manager|plant-head)/collections-call-list.tsx.
+export type CollectionsLevel = 1 | 2 | 3 | 4 | 5
+
+export interface CollectionsCallListItem {
+  task_id: string
+  customer_id: string
+  customer_name: string
+  total_overdue: number
+  amount_1_30: number
+  amount_31_60: number
+  amount_61_90: number
+  amount_90_plus: number
+  is_disputed: boolean
+  current_level: CollectionsLevel
+  is_sticky: boolean
+  sla_deadline: string
+  opened_at: string
+  last_surfaced_at: string | null
+}
+
 export interface LeaveBalance {
   id: string
   employee_id: string
@@ -487,7 +511,7 @@ export interface CollectionsOutcome {
 }
 
 /**
- * One row per `public.collections_person_scorecard()` RPC result (PATCH_143).
+ * One row per `public.collections_person_scorecard()` RPC result (PATCH_144).
  * `composite_score_v1`'s weighting is a DEFAULT PENDING YASH'S SIGN-OFF
  * (PLAN.md §9 item 3) — do not present it as an authoritative score.
  */

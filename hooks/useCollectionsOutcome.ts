@@ -4,7 +4,7 @@ import { CollectionsOutcomeType, CollectionsPersonScorecard } from '@/types'
 
 // Collections Accountability Module — outcome capture (docs/collections/PLAN.md §6).
 // This is the ONLY sanctioned way to close a collections_tasks row from the
-// app. The close_collections_task() RPC (scripts/PATCH_143) inserts the
+// app. The close_collections_task() RPC (scripts/PATCH_144) inserts the
 // collections_outcomes row and flips the task to 'closed' in one transaction;
 // a DB trigger independently re-checks an outcome row exists before any
 // update can set status='closed', so a task cannot close without one even if
@@ -54,7 +54,7 @@ export function useCloseCollectionsTask() {
 }
 
 /**
- * Per-person scoring (scripts/PATCH_143, `collections_person_scorecard()`).
+ * Per-person scoring (scripts/PATCH_144, `collections_person_scorecard()`).
  * Owned by this agent only as a well-shaped, documented data source — the
  * two dashboards that render it are separate work (see the function's own
  * SQL comment for the full metric definitions and the composite score's
