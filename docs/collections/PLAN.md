@@ -316,3 +316,32 @@ The schema still reserves `promise_to_pay_date` on `collections_outcomes` regard
 for outcome capture either way per §6) — only the auto-messaging/timer logic is deferred.
 Reminder timing rule and message-drafting approach (open item #8) remain open until that
 fast-follow is scheduled.
+
+## Agent 2 — escalation chain interpretation (13-Dec-2026, needs Yash's sign-off)
+
+Built the daily reminder (`supabase/functions/collections-reminder`) and the 24h SLA-breach
+escalation job (`supabase/functions/collections-escalation`). PLAN.md §9 item 2 and the
+migration's own comments say a breached task "reassigns"/"moves to the next owner" but never
+spell out the exact chain past level 2, or what happens once level 5 (Yash) itself breaches.
+Interpretation shipped (also in `collections-escalation/index.ts`'s header comment — read that
+for the full reasoning):
+
+- Level 1 (non-sticky) breach → reassign to Level 2 (whoever is `role='manager' AND
+  department='Accounts'`, dynamic lookup — today Bharat Salve/VFL5462).
+- Level 2 (non-sticky) breach → reassign to Level 5 (whoever is `role='owner'`, dynamic
+  lookup — today Yash/VFL1001). **Final step for this tier** — does not loop back to 1/2.
+- Levels 3/4 (sticky, Sanjeev/Fazal) breach → notify-only loop to the owner (role='owner',
+  dynamic). `current_level`/`assigned_to` never change; only `last_escalated_at` updates, and
+  the 24h check repeats indefinitely off that new timestamp (not the original `sla_deadline`).
+- **Level 5, once reached (via the above or however the assignment agent seeds it), and any
+  repeat breach after the 2→5 escalation**: treated the same as the sticky notify-only loop —
+  there's no level 6, so a further reassignment doesn't make sense. This half (level-5 repeat
+  behavior) is Claude's own extrapolation, not something either §9 item 2 or the migration
+  comments address at all.
+
+**Flagging explicitly: the level-2-breach destination (jumping straight to 5, skipping 3/4) and
+the level-5-repeat behavior are both interpretation calls, not confirmed owner decisions.**
+Cron not yet registered against production (see `scripts/PATCH_143_collections_reminder_
+escalation_cron_13Dec2026.sql` — checked in, deliberately not run until this PR merges and the
+functions are confirmed deployed). Get Yash's explicit yes/no on this chain before relying on
+it for a real customer-facing escalation.
