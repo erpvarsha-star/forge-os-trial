@@ -1,8 +1,26 @@
 # VFPL Collections Accountability Module — Scoping & Decisions Log
 
-_Status: all 5 build agents complete, PR #119 draft, CI green. 2 live-migration sign-off items and 1
-scoring-formula sign-off item open for Yash — see "## 13-Dec-2026 — Build swarm complete" below.
-Last updated: 13-Dec-2026 IST._
+_Status: all 5 build agents complete and SIGNED OFF by Yash ("ok go", 13-Dec-2026 IST). PR #119
+marked ready for review, CI green. Only remaining blocker: the Google service-account secret for
+the sync bridge, which only Yash can create — see item 5 below. Last updated: 13-Dec-2026 IST._
+
+## ✅ 13-Dec-2026 — Yash signed off ("ok go") on all 4 open items
+
+Yash approved, in this conversation, all four items raised in "Build swarm complete" below:
+1. Retroactive sign-off on the 2 live schema changes (call-list column/functions, outcome-close
+   trigger/functions) that went live without the normal go-ahead step. Accepted as-is — no revert,
+   no further change needed.
+2. Scoring formula `composite_score_v1 = 0.4×SLA-compliance + 0.3×speed + 0.3×recovery%` — LOCKED,
+   no longer a default pending sign-off. PLAN.md §9 item 3 is now closed.
+3. Escalation chain past level 2 (breach jumps straight to Yash, skipping Sanjeev/Fazal) — LOCKED
+   as built. No code change needed.
+4. `total_overdue` mapping to the sheet's "ERP Overdue" column (not the aging-bucket sum) — LOCKED
+   as built, NEEL METAL PRODUCTS example accepted as the justification.
+
+**Still blocked, not a decision — a credential only Yash can create**: `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`
+must be set as a Supabase edge function secret before the sync-bridge migration
+(`supabase/migrations/20261214010000_collections_sync_and_assignment.sql`) and its cron can be
+applied/enabled. Nothing in this module can go further live until that secret exists.
 
 ## ✅ 13-Dec-2026 — Build swarm complete
 
