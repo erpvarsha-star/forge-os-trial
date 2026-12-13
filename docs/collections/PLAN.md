@@ -295,7 +295,9 @@ outcome →
   exist yet — and a model trained on zero data is a prop, not an aid. Revisit once 2–3 months
   of real `collections_outcomes` data has accumulated.
 
-**Still needs a decision from Yash** (open items #7–8): whether (a) ships in v1 or immediately
-after, the exact reminder timing rule, and whether message text is fixed templates or
-AI-drafted per interaction (drafting itself is trivial either way — the open question is tone/
-personalization, not feasibility).
+**Decided 14-Dec-2026: (a) ships right after the core module, not in v1.** Core
+task/escalation/scoring/dashboard flow ships first; §12 is a fast-follow once that's proven.
+The schema still reserves `promise_to_pay_date` on `collections_outcomes` regardless (needed
+for outcome capture either way per §6) — only the auto-messaging/timer logic is deferred.
+Reminder timing rule and message-drafting approach (open item #8) remain open until that
+fast-follow is scheduled.
