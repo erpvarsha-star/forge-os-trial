@@ -108,21 +108,31 @@ receivables and drafts escalation emails. Two separate problems surfaced:
 | 9 | Identity resolution method | Yash approved Supabase read access to the Forge OS project — query it directly for Sanjay/Accounts-contact emp codes rather than waiting on names (deferred to next session, see SESSION START above) |
 | 10 | Escalation ladder behavior | **Reassign** — an unactioned task past its SLA window moves to the next owner (not just a repeated notification in place); see updated DIAGRAMS.md §2–3 |
 
-## 5. People & ownership
+## 5. People & ownership — RESOLVED 14-Dec-2026
 
-- **Kajal** — VFL1567 — confirmed existing Forge OS employee (Pune).
-- **Accounts-department contact** — Bharat Salve, VFL5462, is the existing
-  `role='manager', department='Accounts'` person found wired into Forge OS's current
-  reminder flow. User has confirmed all three named people (Kajal, Sanjay, and the
-  Accounts/escalation contact the sheet refers to as "ssupsande") **are already Forge OS
-  users** — one based in Pune, two in Aurangabad.
-- **Still open, but path cleared**: exact employee codes/names for Sanjay and for the
-  Accounts/"ssupsande" contact have not been given yet (only "1 in Pune, 2 in Aurangabad" so
-  far — Kajal is the Pune one, so the two Aurangabad-based people are Sanjay and the
-  Accounts/escalation contact). Yash approved Supabase read access on 14-Dec-2026 to resolve
-  this by querying the live `employees` table directly instead of waiting on names. **This
-  query was deliberately not run in the scoping session — it is the first action of the next
-  session** (see SESSION START at the top of this file).
+Queried `employees` (Aurangabad + Kajal) directly. All three identities are now confirmed:
+
+- **Kajal** — `VFL1567`, Kajal Balkrishna Sutar, Administration, Pune (active).
+- **"Sanjay" = the sheet's "ssupsande" escalation contact — ONE PERSON, not two.**
+  `CON13`, Sanjeev Pandurang Supsande, category `consultant`, Aurangabad (active). The
+  Google Sheets CONFIG alias `ssupsande@varshaforgings.com` is literally his surname
+  ("s." + "Supsande") — Yash confirmed this is the same man Yash calls "Sanjay." Earlier
+  framing in this doc (two separate unnamed Aurangabad identities) was wrong; there is one.
+- **Accounts-department contact** — `VFL5462`, Bharat Vasantrao Salve, role `manager`,
+  department `Accounts`, Aurangabad (active) — the existing `role='manager' AND
+  department='Accounts'` person already wired into Forge OS's current reminder flow
+  (matches `CLAUDE.md`'s dynamic Accounts-stage rule). Unchanged from the prior session's
+  finding, now confirmed as the correct, distinct third person (not conflated with Supsande).
+
+Net roster: **Kajal (Pune) + Sanjeev Supsande / "Sanjay" (Aurangabad, consultant) + Bharat
+Salve (Aurangabad, Accounts manager)** — 3 people, matching decision #2's "Kajal, Sanjay, and
+an Accounts-department person." The three-tier sender routing in §3 maps cleanly onto this:
+level 1 generic alias, level 2 Bharat/Accounts, level 3/final Supsande (`ssupsande`).
+
+`email_tasks` table shape checked (§8 reuse note) — **not reusable** for §12: it's a generic
+inbox-triage table (`id, inbox, subject, sender, priority, status, created_at`), no customer,
+promise-date, or send-tracking columns. §12's messaging will need its own fields on
+`collections_outcomes` regardless.
 
 ## 6. Requirements (confirmed, to build against)
 
