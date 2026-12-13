@@ -1346,32 +1346,5 @@
     "notesLabel": "Notes (optional)",
     "notesPlaceholder": "Anything else worth recording about this call",
     "submit": "Close this task"
-  },
-  "collectionsCallList": {
-    "tab": "Collections",
-    "title": "Today's calls",
-    "subtitle": "Overdue accounts to follow up on",
-    "menuLabel": "Collections call list",
-    "empty": "Nothing to call right now",
-    "emptyBody": "New overdue accounts, and anything due for its weekly follow-up, will show up here.",
-    "todaysPicksHeading": "Today's picks ({{count}})",
-    "stickyHeading": "Your accounts ({{count}})",
-    "sticky": "Always yours",
-    "disputed": "Disputed",
-    "slaRemaining": "{{hours}}h left to call",
-    "slaOverdue": "{{hours}}h overdue — escalation may fire",
-    "levels": {
-      "1": "Level 1 — Kajal",
-      "2": "Level 2 — Accounts",
-      "3": "Level 3 — Sanjeev",
-      "4": "Level 4 — Fazal",
-      "5": "Level 5 — Owner"
-    },
-    "aging": {
-      "1_30": "1-30d",
-      "31_60": "31-60d",
-      "61_90": "61-90d",
-      "90_plus": "90d+"
-    }
   }
 }
