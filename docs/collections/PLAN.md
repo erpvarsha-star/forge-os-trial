@@ -478,3 +478,69 @@ Cron not yet registered against production (see `scripts/PATCH_143_collections_r
 escalation_cron_13Dec2026.sql` — checked in, deliberately not run until this PR merges and the
 functions are confirmed deployed). Get Yash's explicit yes/no on this chain before relying on
 it for a real customer-facing escalation.
+
+## Agent — call-list screen + daily selection (13-Dec-2026)
+
+Built the per-person collections call-list screen only — see DIAGRAMS.md §1 node K. Scope
+explicitly excludes task assignment (Agent 1) and the reminder/escalation job (Agent 2); this
+agent only decides which of a person's already-open `collections_tasks` rows surface **today**,
+and the screen that shows them.
+
+**Schema addition (additive, applied live):** `supabase/migrations/20261215_collections_call_list.sql`
+adds one column — `collections_tasks.last_surfaced_at timestamptz` — plus a supporting partial
+index. No existing column, table or row was touched.
+
+**Rotation/cap mechanism, levels 1/2 (Kajal/Accounts) only — never Sanjeev/Fazal's sticky
+tasks:** `_collections_todays_task_ids()` (SQL, STABLE, no side effects) computes: keep whatever
+is already stamped `last_surfaced_at` for the current IST day (so the list and the badge count
+never disagree and don't reshuffle mid-day), then fill remaining slots up to 4 total, ordered
+by (a) never-surfaced-or-surfaced-7+-days-ago first — the weekly-rotation guarantee — then (b)
+larger `total_overdue` first — the amount bias PLAN.md §9 item 2 asks for. The mutation itself
+(stamping `last_surfaced_at = now()` for newly-picked rows) happens only in
+`collections_call_list_for_me()`, i.e. only when the screen is actually fetched — not from the
+badge poll — so nothing gets marked "surfaced" to someone who never opened the screen. Sticky
+(level 3/4) tasks never touch this column: `collections_call_list_for_me()` returns ALL of a
+sticky owner's open tasks, uncapped, every time.
+
+**Verified live** (temporary rows inserted and rolled back inside a transaction against the real
+Supabase project — no data left behind): 6 non-sticky test tasks for Kajal, one pre-stamped
+"already surfaced today" → `_collections_todays_task_ids()` returned exactly 4: the pre-stamped
+one plus the 3 largest-amount of the rest (confirming both the cap and the amount bias). 5
+sticky test tasks for Sanjeev → all 5 returned uncapped. A person with zero `collections_tasks`
+rows ever → `my_collections_call_list_access()` correctly false.
+
+**`my_action_counts()` integration:** extended the existing composable function (confirmed its
+live definition via `pg_get_functiondef` before editing, matching PATCH_120 exactly) rather than
+adding a parallel RPC — every existing branch, variable and key is byte-for-byte unchanged; the
+only addition is one more conditional block, gated by `my_collections_call_list_access()`, that
+appends a `collections_call_list` key (today's capped count for levels 1/2, or the full open
+count for sticky levels 3/4). Because the key is only ever added for someone who has a
+`collections_tasks` row, every other role's `my_action_counts()` output is identical in shape
+and value to before this migration — nothing else changed.
+
+**Frontend**, mirroring `useNeedsYourCall.ts`/`NeedsYourCallReview.tsx` per the brief:
+`hooks/useCollectionsCallList.ts` (+ `useHasCollectionsAccess()` for menu gating),
+`components/CollectionsCallListReview.tsx`, and one screen per role group that has a caller —
+`app/(worker)/collections-call-list.tsx` (Kajal, level 1 + Sanjeev, level 3 — both
+`role='member'`), `app/(manager)/collections-call-list.tsx` (Bharat, level 2),
+`app/(plant-head)/collections-call-list.tsx` (Fazal, level 4) — each wired into that group's
+More-menu row (gated on `useHasCollectionsAccess()`, with a `CountPill`) and `_layout.tsx` as an
+explicit `href: null` `Tabs.Screen` (CLAUDE.md's new-screen-must-be-listed rule). Owner (level 5)
+gets no call-list screen — PLAN.md never asks for one; his escalation visibility is Agent 2's
+notify-only loop, not a caller queue.
+
+**Read-only display, by design:** the screen shows customer name, total overdue, aging-bucket
+breakdown, level/sticky/disputed badges and an SLA countdown — it does not log an outcome or
+close a task. Outcome capture is a separate agent's `collections_outcomes` work
+(`CollectionsOutcomeForm.tsx` / `useCollectionsOutcome.ts`); wiring the call-list screen to that
+form (so tapping a card opens it) is a natural fast-follow once both have landed on the same
+branch, but was left out here to keep this agent's diff to its stated scope.
+
+**Untested**: the two actual RPCs the screen calls end-to-end through the app
+(`collections_call_list_for_me()`, `my_collections_call_list_access()`) — verified at the SQL
+level (above) but not via a real authenticated client session, since there was no real
+`collections_tasks` data to query as a given employee outside the rolled-back test transaction.
+Also untested: the three screens' visual rendering (no device/simulator in this environment) and
+the interaction between this agent's `last_surfaced_at` stamping and Agent 2's escalation
+reassignment happening on the same row in the same window (both are additive and touch
+different columns, but neither agent tested the two running back-to-back).

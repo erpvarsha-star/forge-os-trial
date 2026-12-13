@@ -77,8 +77,12 @@ export interface ActionCounts {
   halfday_review: number
   /** owner / plant head: HR-vs-Kajal conflicts awaiting ME. */
   halfday_conflicts: number
+  /** Collections Accountability Module — today's call-list size (capped+rotated
+   *  for Kajal/Accounts, uncapped for sticky Sanjeev/Fazal). 0 for everyone
+   *  else — my_action_counts() only adds this key for a collections caller. */
+  collections_call_list: number
 }
-const ZERO_COUNTS: ActionCounts = { tasks_todo: 0, tasks_to_confirm: 0, approvals: 0, needs_your_call: 0, fraud_alerts: 0, halfday_coff: 0, halfday_review: 0, halfday_conflicts: 0 }
+const ZERO_COUNTS: ActionCounts = { tasks_todo: 0, tasks_to_confirm: 0, approvals: 0, needs_your_call: 0, fraud_alerts: 0, halfday_coff: 0, halfday_review: 0, halfday_conflicts: 0, collections_call_list: 0 }
 
 interface ActionCountsState {
   counts: ActionCounts
@@ -110,6 +114,7 @@ export async function refreshActionCounts(): Promise<void> {
       halfday_coff: toN(d.halfday_coff),
       halfday_review: toN(d.halfday_review),
       halfday_conflicts: toN(d.halfday_conflicts),
+      collections_call_list: toN(d.collections_call_list),
     })
   } catch {
     // ignore — badge is a convenience, never blocks a screen
@@ -131,16 +136,20 @@ export function computeBadges(group: BadgeGroup, c: ActionCounts) {
     case 'owner':
       return { more: n0(c.approvals + c.needs_your_call + c.tasks_todo + c.halfday_review + c.halfday_conflicts), approvals: undefined, tasks: n0(tasksTab), alerts: n0(c.fraud_alerts) }
     case 'plant-head':
-      return { more: n0(c.tasks_todo + c.halfday_conflicts), approvals: n0(c.approvals), tasks: n0(tasksTab), alerts: undefined }
+      // Fazal's sticky collections call-list (level 4) folds into More here.
+      return { more: n0(c.tasks_todo + c.halfday_conflicts + c.collections_call_list), approvals: n0(c.approvals), tasks: n0(tasksTab), alerts: undefined }
     case 'hr-admin':
       return { more: n0(c.approvals + c.tasks_todo + c.halfday_coff), approvals: undefined, tasks: n0(tasksTab), alerts: undefined }
     case 'manager':
-      return { more: n0(c.tasks_todo + c.tasks_to_confirm), approvals: n0(c.approvals), tasks: undefined, alerts: undefined }
+      // Bharat's collections call-list (level 2, Accounts) folds into More here.
+      return { more: n0(c.tasks_todo + c.tasks_to_confirm + c.collections_call_list), approvals: n0(c.approvals), tasks: undefined, alerts: undefined }
     case 'supervisor':
       return { more: n0(c.tasks_todo + c.tasks_to_confirm), approvals: undefined, tasks: undefined, alerts: undefined }
     case 'worker':
-      // Kajal (VFL1567) decides half-day comp-offs; the key is 0 for other members.
-      return { more: n0(c.tasks_todo + c.halfday_coff), approvals: undefined, tasks: undefined, alerts: undefined }
+      // Kajal (VFL1567) decides half-day comp-offs and owns the collections
+      // call-list (level 1); Sanjeev's sticky call-list (level 3) also lands
+      // here — both are role='member'. The relevant key is 0 for everyone else.
+      return { more: n0(c.tasks_todo + c.halfday_coff + c.collections_call_list), approvals: undefined, tasks: undefined, alerts: undefined }
     default:
       return { more: n0(c.tasks_todo), approvals: undefined, tasks: undefined, alerts: undefined }
   }

@@ -115,6 +115,30 @@ export interface NeedsYourCallShiftItem {
   shift_id: string
 }
 
+// Collections Accountability Module — row shape returned by
+// collections_call_list_for_me() (supabase/migrations/20261215_collections_call_list.sql).
+// current_level: 1=Kajal, 2=Accounts(Bharat), 3=Sanjeev (sticky), 4=Fazal
+// (sticky), 5=Yash/owner (escalation visibility only, never a call-list caller).
+// See app/(worker|manager|plant-head)/collections-call-list.tsx.
+export type CollectionsLevel = 1 | 2 | 3 | 4 | 5
+
+export interface CollectionsCallListItem {
+  task_id: string
+  customer_id: string
+  customer_name: string
+  total_overdue: number
+  amount_1_30: number
+  amount_31_60: number
+  amount_61_90: number
+  amount_90_plus: number
+  is_disputed: boolean
+  current_level: CollectionsLevel
+  is_sticky: boolean
+  sla_deadline: string
+  opened_at: string
+  last_surfaced_at: string | null
+}
+
 export interface LeaveBalance {
   id: string
   employee_id: string
@@ -428,4 +452,79 @@ export interface PushToken {
   token: string
   platform: 'ios' | 'android'
   updated_at: string
+}
+
+// ─── Collections Accountability Module ─────────────────────────────────────
+// docs/collections/PLAN.md / DIAGRAMS.md. New, isolated tables — never joined
+// to attendance/payroll. This agent built the outcome-capture form + scoring
+// function only; task-assignment/escalation and both dashboards are separate
+// work (see PLAN.md §9 item 3 for the scoring formula's open-item status).
+
+export type CollectionsOutcomeType = 'reached' | 'no_answer' | 'promise_to_pay' | 'dispute' | 'paid' | 'other'
+
+export interface CollectionsCustomer {
+  id: string
+  customer_name: string
+  amount_1_30: number
+  amount_31_60: number
+  amount_61_90: number
+  amount_90_plus: number
+  total_overdue: number
+  is_disputed: boolean
+  last_synced_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CollectionsTask {
+  id: string
+  customer_id: string
+  assigned_to: string
+  status: 'open' | 'closed'
+  starting_level: number
+  current_level: number
+  is_sticky: boolean
+  sla_deadline: string
+  last_escalated_at: string | null
+  opened_at: string
+  closed_at: string | null
+  created_at: string
+  updated_at: string
+  /** Filled in client-side when the call-list screen joins in the customer row. */
+  customer_name?: string
+  total_overdue?: number
+}
+
+export interface CollectionsOutcome {
+  id: string
+  task_id: string
+  logged_by: string
+  outcome_type: CollectionsOutcomeType
+  promise_to_pay_date: string | null
+  amount_committed: number | null
+  notes: string | null
+  created_at: string
+  // Reserved for the PLAN.md §12 fast-follow (deferred, not v1) — always null today.
+  confirmation_sent_at: string | null
+  follow_up_sent_at: string | null
+  verification_result: 'paid' | 'not_paid' | null
+}
+
+/**
+ * One row per `public.collections_person_scorecard()` RPC result (PATCH_143).
+ * `composite_score_v1`'s weighting is a DEFAULT PENDING YASH'S SIGN-OFF
+ * (PLAN.md §9 item 3) — do not present it as an authoritative score.
+ */
+export interface CollectionsPersonScorecard {
+  employee_id: string
+  emp_code: string
+  name: string
+  tasks_closed: number
+  tasks_closed_within_sla: number
+  sla_compliance_pct: number | null
+  avg_days_to_action: number | null
+  recovered_amount: number
+  assigned_amount: number
+  recovery_pct: number | null
+  composite_score_v1: number
 }
