@@ -317,6 +317,139 @@ for outcome capture either way per §6) — only the auto-messaging/timer logic 
 Reminder timing rule and message-drafting approach (open item #8) remain open until that
 fast-follow is scheduled.
 
+---
+
+## Agent 1 — sync bridge decision (built 13-Dec-2026)
+
+**Scope built:** the DIAGRAMS.md §4 undesigned edge (sheet → `collections_customers`) and the
+starting-owner assignment logic that runs after each sync (§9 item 2). Not escalation, not the
+call-list screen — those are other agents' scope.
+
+### Mechanism: pull, not push
+
+Went with the recommendation in the brief: a Supabase edge function (`collections-sync`) that
+pulls the AGING tab on a schedule, not a push from the live Collections Engine Apps Script.
+Reasoning, stated plainly: the live Apps Script source hasn't been obtained (§3 — the version
+found in `collectionengings.md` is a stale, different architecture), so a push-side change to
+that script cannot be written or tested safely right now. Pulling needs zero changes to the
+Collections Engine at all — it only reads a sheet that engine already publishes daily — and it
+matches this repo's one existing scheduled-function pattern exactly (`mark_weekly_offs`,
+`accounts-advance-recovery-reminder`: a pg_cron job doing `net.http_post` to a
+`--no-verify-jwt` edge function with a dummy-but-present `Authorization` header). If the
+Apps Script source is obtained later and a push design is wanted instead, this can be revisited
+then — nothing here blocks that.
+
+### What I actually read before writing any code
+
+Rather than guess the AGING tab's columns from the schema's bucket-column names alone, I read
+the live "VFPL Collections Engine" sheet directly (Google Sheets connector, 13-Dec-2026) —
+tab list, `AGING!A1:N30`, `DISPUTED!A1:E19`, `README`, `CONFIG`. Three things that reading
+changed or confirmed:
+
+1. **AGING's real header row** is
+   `Customer | Printed Terms Days | ERP Total | ERP Not Due | ERP Overdue | Model Not Due | 1-30 | 31-60 | 61-90 | >90 | Pre April | Credit Balance | Model Overdue | As On`.
+   `1-30` / `31-60` / `61-90` / `>90` map 1:1 to `collections_customers`' four bucket columns —
+   no interpretation needed there, it's an exact name match.
+2. **`total_overdue` is NOT the sum of those four buckets** — that sum is a *different* sheet
+   column, `Model Overdue`. The column the README itself calls "the official outstanding
+   figure" is `ERP Overdue`, and it can diverge sharply from the bucket sum. Concrete live
+   example that settled this: **NEEL METAL PRODUCTS LIMITED** — buckets sum to a large positive
+   ₹1,01,11,096 (and its `>90` bucket alone is ₹65,42,150), but `ERP Overdue` is **−₹3,99,318**
+   (the customer is actually in credit). Mapping `total_overdue` to the bucket sum would create
+   a collections task — to Fazal, aging-override level 4 — chasing a customer who, per the
+   official ledger, owes nothing. Mapping it to `ERP Overdue` correctly skips them (negative is
+   below the ₹5L threshold). **Decision: `collections_customers.total_overdue` = sheet's
+   `ERP Overdue` column.** The four bucket columns are still synced from `1-30`/`31-60`/`61-90`/
+   `>90` and still drive the aging-override routing tier (per my actual assignment, that's
+   unambiguous — a direct column read, not an interpretation) — it's specifically the
+   *threshold/tier-boundary total* that reads the official figure instead of the model sum.
+   Flagging this clearly as **my interpretation call**, not something §9 spelled out, since the
+   schema comment just says "total_overdue" with no sheet-column mapping stated anywhere. Worth
+   Yash confirming against how Accounts actually thinks about "who owes ≥₹5L" — ERP Overdue vs
+   Model Overdue — if that's ever in doubt.
+3. **`is_disputed` has a real source: the separate `DISPUTED` tab**, not a column on AGING at
+   all. I checked for overlap live: none of AGING's 29 current customer rows appear on
+   DISPUTED's 18-name list — they're maintained as two disjoint lists today. `collections-sync`
+   still cross-checks every AGING customer name against DISPUTED on every run (cheap, and
+   correct per DIAGRAMS.md §3's dispute gate if a customer ever lands on both lists later), but
+   **deliberately does not insert DISPUTED-only customers into `collections_customers` at all**
+   — per the brief's "don't over-build a separate disputed queue for v1," and because DISPUTED
+   rows have no aging buckets to speak of.
+
+### Starting-owner assignment — where it lives
+
+Implemented as a Postgres function, `assign_collections_tasks()` (new migration
+`20261214010000_collections_sync_and_assignment.sql`, not `20261214_collections_module.sql` —
+additive, doesn't touch the already-applied one), called by `collections-sync` once per run
+after the upsert. It encodes exactly the §9 item 2 rules (coverage threshold → aging override →
+amount tier → load-balanced shared pool), checks for an existing open task itself before
+inserting (the unique index stays as the DB-level safety net, not the primary mechanism), and
+is safe to call repeatedly/idempotently.
+
+**Documented interpretation — the aging-bucket tier is a direct column read, not a guess**, per
+point 1 above: `amount_61_90 > 0` / `amount_90_plus > 0` are literally the sheet's `61-90` /
+`>90` columns, synced verbatim. The genuinely interpretive calls were `total_overdue`'s mapping
+(point 2) and where `is_disputed` comes from (point 3).
+
+**Identity resolution is deliberately asymmetric**, documented in the migration itself: Fazal
+(level 4) and Bharat/Accounts (level 2) are looked up *dynamically* by role
+(`role='plant_head'`; `role='manager' AND department='Accounts'`) — the same "never a hardcoded
+emp_code" rule CLAUDE.md already states for the Accounts stage, and the identical pattern
+`collections-escalation`'s own Accounts lookup uses (checked its code to confirm — no drift
+between the two functions). Kajal (level 1, `VFL1567`) and Sanjeev (level 3, `CON13`) are
+matched by emp_code directly, because neither has a structural role field to key off — there is
+no "collections officer" role in this schema, and §5's identity resolution named them as
+specific people, not a role. If either's emp_code ever changes, `assign_collections_tasks()`
+needs a manual update — flagged in the migration's own comment too.
+
+### Auth to Google Sheets: service account, not an API key
+
+Added `supabase/functions/_shared/googleSheetsAuth.ts`. Chose a service-account JWT over a bare
+API key because an API key only works if the whole spreadsheet is shared "anyone with the link"
+— too wide for live customer receivables data, just to make the sync simpler. This also isn't a
+new pattern for this repo: `_shared/fcm.ts` already does the exact same service-account JWT
+dance (PKCS8 key → `crypto.subtle` RS256 sign → POST to Google's token endpoint) for FCM push,
+just a different scope. `googleSheetsAuth.ts` mirrors it almost line-for-line rather than
+inventing a second way to talk to Google from this codebase.
+
+**Manual step only Yash can do (same shape as §3's Gmail alias blocker — no tool here can do
+either half):**
+1. Create a Google Cloud service account, enable the Sheets API on that project, generate a
+   JSON key.
+2. Share the "VFPL Collections Engine" spreadsheet with that service account's email, Viewer.
+3. Add the whole key JSON as a Supabase edge function secret, `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`.
+
+Until all three are done, `collections-sync` deploys fine but returns a clear JSON error on
+every run (caught, not an uncaught crash) — safe, just inert.
+
+### Cron timing
+
+Scheduled for 15:00 UTC = 20:30 IST, once daily — chosen as ~45 minutes after the Collections
+Engine sheet's own daily rebuild (its README states AGING rebuilds at 19:45 IST), so the sync
+always reads that day's freshest data rather than racing it. Not checked live for a collision
+with an existing `cron.job` entry in this session (no DB credentials here) — the migration
+flags that as a pre-apply check, same as PATCH_129 did.
+
+### Not done / explicitly out of scope here
+
+- Migration **not applied** to the live Supabase project — written only, per §10's "no schema
+  change without Yash's go-ahead," and it can't usefully run yet anyway (secret not set).
+- No escalation/reassignment logic — `collections-escalation` (a different agent) owns what
+  happens to a task after creation.
+- No daily-capacity/weekly-rotation logic — the call-list screen (a different agent) owns which
+  of a person's open tasks surface "today"; this function only ever creates a task, it never
+  looks at how many someone already has queued for today.
+- `tsc` cannot check this code — `tsconfig.json` already excludes `supabase/functions` (Deno
+  globals aren't compatible with the app's TS config; every other edge function in this repo is
+  excluded the same way), and this sandbox has no `node_modules` installed at all, so even the
+  app-level `npm run typecheck` couldn't run end-to-end here regardless. Reviewed the new files
+  by hand instead (brace/paren balance, qualified-column-reference check in the PL/pgSQL
+  function to avoid the OUT-parameter-name-collision gotcha). **Genuinely untested**: the SQL
+  function against a live `employees` table, and the edge function against the real Sheets API
+  response shape — both should be dry-run (e.g. `select * from assign_collections_tasks();` on
+  a read-only check, and a manual `collections-sync` invocation) once the migration is reviewed
+  and the Google secret exists.
+
 ## Agent 2 — escalation chain interpretation (13-Dec-2026, needs Yash's sign-off)
 
 Built the daily reminder (`supabase/functions/collections-reminder`) and the 24h SLA-breach
