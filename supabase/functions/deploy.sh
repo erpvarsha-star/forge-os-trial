@@ -24,6 +24,9 @@ FUNCTIONS=(
   "accounts-advance-recovery-reminder"
   "payroll-warning-review-batch"
   "hr-help-chatbot"
+  "collections-reminder"
+  "collections-escalation"
+  "collections-sync"
 )
 
 # Deliberately NOT `set -e` around the loop: with it, the first bad function

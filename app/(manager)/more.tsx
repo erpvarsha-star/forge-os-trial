@@ -10,8 +10,11 @@ import { LoadingScreen } from '@/components/LoadingScreen'
 import { UpdateAppLink } from '@/components/UpdateAppLink'
 import { NotificationsMenuRow } from '@/components/NotificationsMenuRow'
 import { TaskMenuRows } from '@/components/TaskMenuRows'
+import { CountPill } from '@/components/CountPill'
+import { useActionCountsStore } from '@/hooks/useAssignedTasks'
+import { useHasCollectionsAccess } from '@/hooks/useCollectionsCallList'
 import { removePushToken } from '@/lib/notifications'
-import { LogOut, Globe, Briefcase, ChevronRight, FileText, Calendar } from 'lucide-react-native'
+import { LogOut, Globe, Briefcase, ChevronRight, FileText, Calendar, PhoneCall } from 'lucide-react-native'
 import { BRAND } from '@/components/theme'
 import { router } from 'expo-router'
 
@@ -19,6 +22,8 @@ export default function ManagerMore() {
   const { t } = useTranslation()
   const { employee, logout } = useAuth()
   const { language, toggleLanguage } = useLanguage(employee)
+  const hasCollectionsAccess = useHasCollectionsAccess()
+  const collectionsCount = useActionCountsStore(s => s.counts.collections_call_list)
   if (!employee) return <LoadingScreen />
   const handleLogout = async () => { if (employee) await removePushToken(employee.id); await logout() }
   return (
@@ -39,6 +44,15 @@ export default function ManagerMore() {
         <TaskMenuRows group="manager" canAssign={true} />
 
         <NotificationsMenuRow group="manager" />
+
+        {hasCollectionsAccess && (
+          <TouchableOpacity onPress={() => router.push('/(manager)/collections-call-list')} className="mb-2 min-h-touch">
+            <Card className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-3"><PhoneCall size={20} color={BRAND[600]} /><Text className="text-base text-ink-900">{t('collectionsCallList.menuLabel')}</Text></View>
+              <View className="flex-row items-center gap-2"><CountPill count={collectionsCount} /><ChevronRight size={18} color="#9CA3AF" /></View>
+            </Card>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity onPress={() => router.push('/(manager)/payslips')} className="mb-2 min-h-touch">
           <Card className="flex-row items-center justify-between">

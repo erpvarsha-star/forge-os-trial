@@ -19,6 +19,8 @@ import {
 import { TouchableOpacity } from 'react-native'
 import { useActionCountsStore } from '@/hooks/useAssignedTasks'
 import { useIsHalfDayCoffDecider } from '@/hooks/useHalfDayCoff'
+import { useHasCollectionsAccess } from '@/hooks/useCollectionsCallList'
+import { PhoneCall } from 'lucide-react-native'
 
 export default function WorkerMore() {
   const { t } = useTranslation()
@@ -30,6 +32,8 @@ export default function WorkerMore() {
   useFocusEffect(useCallback(() => { refreshBell() }, [refreshBell]))
   const isCoffDecider = useIsHalfDayCoffDecider()
   const halfdayCoffCount = useActionCountsStore(s => s.counts.halfday_coff)
+  const hasCollectionsAccess = useHasCollectionsAccess()
+  const collectionsCount = useActionCountsStore(s => s.counts.collections_call_list)
 
   if (!employee) return <LoadingScreen />
 
@@ -47,6 +51,7 @@ export default function WorkerMore() {
     ...(employee.attendance_clerk_location ? [{ icon: <ClipboardList size={20} color="#E65C00" />, label: 'hrAdmin.puneAttendance', onPress: () => router.push('/(worker)/pune-attendance') }] : []),
     ...(employee.attendance_clerk_location ? [{ icon: <ClipboardList size={20} color="#E65C00" />, label: 'puneBulk.menuLabel', onPress: () => router.push('/(worker)/pune-bulk-attendance') }] : []),
     ...(isCoffDecider ? [{ icon: <CalendarClock size={20} color="#E65C00" />, label: 'halfDayCoff.menuLabel', count: halfdayCoffCount, onPress: () => router.push('/(worker)/halfday-coff') }] : []),
+    ...(hasCollectionsAccess ? [{ icon: <PhoneCall size={20} color="#E65C00" />, label: 'collectionsCallList.menuLabel', count: collectionsCount, onPress: () => router.push('/(worker)/collections-call-list') }] : []),
     { icon: <Globe size={20} color="#E65C00" />, label: 'common.language', onPress: () => setShowLangModal(true), value: language === 'hi' ? 'हिंदी' : 'English' },
   ]
 
