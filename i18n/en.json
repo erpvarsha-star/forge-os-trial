@@ -1319,5 +1319,59 @@
     "emptySubtitle": "Ask anything about attendance, leave, payroll or HR policy",
     "sending": "Sending...",
     "errorSend": "Failed to send. Please try again."
+  },
+  "collectionsOutcome": {
+    "title": "Log the outcome",
+    "outcomeLabel": "What happened?",
+    "outcomeType": {
+      "reached": "Reached customer",
+      "no_answer": "No answer",
+      "promise_to_pay": "Promised to pay",
+      "dispute": "Dispute raised",
+      "paid": "Already paid",
+      "other": "Other"
+    },
+    "promiseDateLabel": "Promised payment date",
+    "promiseDateChips": {
+      "tomorrow": "Tomorrow",
+      "in2days": "In 2 days",
+      "in3days": "In 3 days",
+      "in7days": "In 7 days"
+    },
+    "promiseDateRequired": "Enter the date the customer promised to pay",
+    "promiseDateInvalid": "Enter a valid date (YYYY-MM-DD or DD/MM/YYYY)",
+    "promiseDatePast": "This date has already passed",
+    "amountLabel": "Amount committed (optional)",
+    "amountInvalid": "Enter a valid amount",
+    "notesLabel": "Notes (optional)",
+    "notesPlaceholder": "Anything else worth recording about this call",
+    "submit": "Close this task"
+  },
+  "collectionsCallList": {
+    "tab": "Collections",
+    "title": "Today's calls",
+    "subtitle": "Overdue accounts to follow up on",
+    "menuLabel": "Collections call list",
+    "empty": "Nothing to call right now",
+    "emptyBody": "New overdue accounts, and anything due for its weekly follow-up, will show up here.",
+    "todaysPicksHeading": "Today's picks ({{count}})",
+    "stickyHeading": "Your accounts ({{count}})",
+    "sticky": "Always yours",
+    "disputed": "Disputed",
+    "slaRemaining": "{{hours}}h left to call",
+    "slaOverdue": "{{hours}}h overdue — escalation may fire",
+    "levels": {
+      "1": "Level 1 — Kajal",
+      "2": "Level 2 — Accounts",
+      "3": "Level 3 — Sanjeev",
+      "4": "Level 4 — Fazal",
+      "5": "Level 5 — Owner"
+    },
+    "aging": {
+      "1_30": "1-30d",
+      "31_60": "31-60d",
+      "61_90": "61-90d",
+      "90_plus": "90d+"
+    }
   }
 }

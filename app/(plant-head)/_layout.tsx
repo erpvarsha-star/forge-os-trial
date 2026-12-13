@@ -28,6 +28,7 @@ export default function PlantHeadLayout() {
         <Tabs.Screen name="efficiency" options={{ href: null }} />
         <Tabs.Screen name="halfday-conflicts" options={{ href: null }} />
         <Tabs.Screen name="notifications" options={{ href: null }} />
+        <Tabs.Screen name="collections-call-list" options={{ href: null }} />
       </Tabs>
     </RoleGate>
   )

@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge OS — Collections Trends</title>
+<!--
+  Forge OS — Collections Accountability Module — Trend / compliance board
+  =======================================================================
+  "Is this system actually working over time" — weekly SLA-compliance %,
+  collection speed (days-to-action), task volume, and overdue amount
+  entering the queue, each as a trailing-weeks trend. Companion to
+  dashboard/index.html (same pattern) and dashboard/collections-today.html
+  (the "right now" operational view). See docs/collections/PLAN.md §6 and
+  DIAGRAMS.md §2.
+
+  DATA-LIMITATION NOTE — read before trusting "weekly overdue totals"
+    collections_customers stores only the CURRENT snapshot (amount_1_30 /
+    _31_60 / _61_90 / _90_plus / total_overdue — overwritten on every sync,
+    no history rows). There is no point-in-time record of "the book's total
+    overdue as of week N" yet. Until a snapshot-history table exists (not
+    yet designed — see PLAN.md §9), this page approximates "weekly overdue
+    totals" from collections_tasks: the sum of each customer's CURRENT
+    total_overdue for tasks that were OPENED in that week — i.e. "value of
+    new work entering the queue," not "the book's total overdue at that
+    date." This is flagged in the UI itself, not just here. The other three
+    metrics (SLA compliance, days-to-action, volume opened/closed) are
+    derived directly from collections_tasks/collections_outcomes
+    timestamps and need no such approximation.
+
+  SCORING RECONCILIATION NOTE
+    The scoring agent's work landed as scripts/PATCH_143_collections_outcome_
+    and_scoring_13Dec2026.sql, defining public.collections_person_scorecard()
+    — but as of when this file was written that script had not yet been
+    APPLIED to the live project (information_schema.routines still shows no
+    collections_* function), so the RPC may 404 until someone runs it. This
+    page therefore does BOTH: it calls collections_person_scorecard() for the
+    "Per-person scorecard" card below (showing a quiet "not deployed yet" note
+    if the call fails, never breaking the rest of the page), AND keeps its own
+    weekly SLA-compliance/days-to-action aggregation above for the trend
+    charts, because the two are different grains, not duplicates:
+    collections_person_scorecard() is a LIFETIME per-person summary (plus
+    recovered_amount/recovery_pct/composite_score_v1, which this page does not
+    attempt to recompute itself), while the charts above are SYSTEM-WIDE,
+    WEEKLY buckets. Once Yash signs off on composite_score_v1's weighting
+    (explicitly a draft pending sign-off per that script's own comments),
+    revisit whether the weekly SLA/speed figures here should be reframed as
+    that formula's inputs rather than a parallel calculation — for now they
+    are kept separate and clearly labeled so the two never silently disagree.
+
+  WHO CAN SEE THIS — same gate as collections-today.html: owner,
+  plant_head, or the Accounts-department manager (checked dynamically,
+  never a hardcoded emp_code).
+-->
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --line:#e5e7eb; --line-strong:#d1d5db;
+    --ink:#111827; --ink-2:#4b5563; --ink-3:#9ca3af;
+    --brand:#E65C00; --brand-soft:#fff3ea;
+    --good:#16a34a; --good-soft:#f0fdf4;
+    --warn:#d97706; --warn-soft:#fffbeb;
+    --bad:#dc2626; --bad-soft:#fef2f2;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --surface:#171a21; --line:#262b36; --line-strong:#333a48;
+      --ink:#f3f4f6; --ink-2:#b6bcc8; --ink-3:#7b8394;
+      --brand:#ff7a2f; --brand-soft:#2a1a10;
+      --good:#4ade80; --good-soft:#10231a;
+      --warn:#fbbf24; --warn-soft:#241d0e;
+      --bad:#f87171; --bad-soft:#2a1416;
+      --shadow:0 1px 2px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1300px;margin:0 auto;padding:20px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  h2{font-size:14px;margin:0 0 12px;letter-spacing:-.01em}
+  .muted{color:var(--ink-2)}
+  .dim{color:var(--ink-3);font-size:12px}
+  a{color:var(--brand)}
+
+  .topbar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;box-shadow:var(--shadow);margin-bottom:16px;
+  }
+  .logo{
+    width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
+    display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;
+  }
+  .spacer{flex:1}
+  button{
+    font:inherit;font-weight:600;cursor:pointer;border-radius:9px;
+    border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+    padding:8px 13px;transition:filter .12s;
+  }
+  button:hover:not(:disabled){filter:brightness(.97)}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  button.sm{padding:5px 10px;font-size:12px}
+  input,select{
+    font:inherit;padding:9px 11px;border-radius:9px;
+    border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);width:100%;
+  }
+  input:focus,select:focus{outline:2px solid var(--brand);outline-offset:-1px}
+
+  .grid{display:grid;gap:14px;margin-bottom:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+  .cols-2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:var(--shadow);min-width:0;
+  }
+  .kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:700}
+  .kpi .value{font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:6px}
+  .kpi .sub{font-size:12px;color:var(--ink-2);margin-top:2px}
+  .kpi.good .value{color:var(--good)} .kpi.warn .value{color:var(--warn)} .kpi.bad .value{color:var(--bad)}
+
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:700}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:var(--bg)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill.good{background:var(--good-soft);color:var(--good)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.flat{background:var(--bg);color:var(--ink-2)}
+  .legend{display:flex;gap:16px;align-items:center;font-size:12px;color:var(--ink-2)}
+  .swatch{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px}
+
+  .login{max-width:380px;margin:8vh auto;}
+  .login .card{padding:26px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:5px}
+  .error{background:var(--bad-soft);color:var(--bad);padding:10px 12px;border-radius:9px;font-size:13px;margin-bottom:12px}
+  .hidden{display:none !important}
+  .row{display:flex;gap:8px;align-items:center}
+  .empty{padding:22px;text-align:center;color:var(--ink-3);font-size:13px}
+  .note{background:var(--warn-soft);color:var(--warn);padding:10px 12px;border-radius:9px;font-size:12px;margin-bottom:12px}
+  @media print{ .no-print{display:none!important} body{background:#fff} .card{box-shadow:none} }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="login" class="login">
+  <div class="card">
+    <div class="row" style="gap:11px;margin-bottom:18px">
+      <div class="logo">VF</div>
+      <div>
+        <h1>Forge OS</h1>
+        <div class="dim">Collections — Trends · Varsha Forgings</div>
+      </div>
+    </div>
+    <div id="loginError" class="error hidden"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="identifier">Employee code or mobile</label>
+        <input id="identifier" autocomplete="username" placeholder="VFL1001" required>
+      </div>
+      <div class="field">
+        <label for="pin">PIN</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••" required>
+      </div>
+      <button class="primary" style="width:100%" id="loginBtn" type="submit">Sign in</button>
+    </form>
+    <p class="dim" style="margin:14px 0 0">
+      Same login as the app. This page shows only what your own account is
+      allowed to see.
+    </p>
+  </div>
+</div>
+
+<!-- ================= DASHBOARD ================= -->
+<div id="app" class="wrap hidden">
+
+  <div class="topbar no-print">
+    <div class="logo">VF</div>
+    <div>
+      <h1>Collections — Trends</h1>
+      <div class="dim" id="whoami"></div>
+      <div class="dim" id="dataAsOf"></div>
+    </div>
+    <div class="spacer"></div>
+    <a href="collections-today.html">← Today</a>
+    <select id="weeksSel" style="width:auto;min-width:130px">
+      <option value="8">Last 8 weeks</option>
+      <option value="12" selected>Last 12 weeks</option>
+      <option value="16">Last 16 weeks</option>
+      <option value="26">Last 26 weeks</option>
+    </select>
+    <button id="refreshBtn">Refresh</button>
+    <button id="printBtn">Print</button>
+    <button id="logoutBtn">Sign out</button>
+  </div>
+
+  <div id="notice" class="hidden"></div>
+
+  <div class="note">
+    "₹ entering the queue" below is new-task value by the week it opened, not
+    a historical snapshot of the whole book's overdue total — there is no
+    snapshot-history table yet. See this file's header comment for why.
+  </div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>Tasks opened vs. closed, per week</h2>
+      <div class="legend" style="margin-bottom:8px">
+        <span><span class="swatch" style="background:var(--warn)"></span>opened</span>
+        <span><span class="swatch" style="background:var(--good)"></span>closed</span>
+      </div>
+      <div id="volumeChart"></div>
+    </div>
+    <div class="card">
+      <h2>SLA compliance — tasks closed without ever breaching</h2>
+      <div id="slaChart"></div>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>Collection speed — avg days opened → closed</h2>
+      <div id="speedChart"></div>
+    </div>
+    <div class="card">
+      <h2>₹ entering the queue, per week (new tasks opened)</h2>
+      <div id="amountChart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Weekly summary</h2>
+    <div class="scroll"><div id="weekTable"></div></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0">Per-person scorecard (lifetime)</h2>
+      <div class="spacer"></div>
+      <span class="dim">from collections_person_scorecard() — PATCH_143</span>
+    </div>
+    <p class="dim" style="margin:0 0 10px">
+      composite_score_v1 uses a default 0.4/0.3/0.3 weighting that is explicitly
+      pending Yash's sign-off (see the RPC's own comment) — read it as a working
+      draft, not a final score.
+    </p>
+    <div class="scroll"><div id="scorecardTable"></div></div>
+  </div>
+
+  <p class="dim" id="footer" style="margin-top:18px"></p>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG — same publishable-key pattern as dashboard/index.html and
+   dashboard/collections-today.html. Never put a service_role key here.
+   ============================================================ */
+const SUPABASE_URL = 'https://odfwtdpvpfzdrznvurru.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_fBg7fdYlGBGvDrvGVjJumQ_qzN4hJSf';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => (
+  { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+));
+const inr = (n) => (n == null || isNaN(n)) ? '—' : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+let session = null;
+let me = null;
+let DATA = {};
+
+/* ---------- IST helpers — never a plain new Date()/local getter for a
+   date boundary, same rule as dashboard/index.html and
+   collections-today.html. ---------- */
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+const istNow = () => new Date(Date.now() + IST_OFFSET_MS);
+const toIST = (ts) => new Date(new Date(ts).getTime() + IST_OFFSET_MS);
+const istDate = (d = istNow()) => d.toISOString().slice(0, 10);
+const istDateOf = (ts) => ts ? istDate(toIST(ts)) : null;
+const IST_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const formatISTStamp = (d) => ({
+  date: `${d.getUTCDate()} ${IST_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
+  time: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`,
+});
+
+/* Monday-start ISO week key for an IST calendar date string (YYYY-MM-DD).
+   Pure date-string arithmetic (UTC-midnight Date objects used only as a
+   calendar, never read back through a local getter) — the IST shift
+   already happened in istDateOf()/istDate() before this runs. */
+function weekStartOf(istDateStr) {
+  const d = new Date(istDateStr + 'T00:00:00Z');
+  const dow = d.getUTCDay(); // 0=Sun..6=Sat
+  const diff = (dow === 0 ? -6 : 1 - dow); // back to Monday
+  d.setUTCDate(d.getUTCDate() + diff);
+  return d.toISOString().slice(0, 10);
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function weekLabel(weekStart) {
+  const d = new Date(weekStart + 'T00:00:00Z');
+  return `${d.getUTCDate()} ${IST_MONTHS[d.getUTCMonth()]}`;
+}
+
+/* ---------- REST ---------- */
+async function api(path, opts = {}) {
+  const res = await fetch(SUPABASE_URL + path, {
+    ...opts,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + (session ? session.access_token : SUPABASE_KEY),
+      'Content-Type': 'application/json',
+      ...(opts.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!res.ok) {
+    const msg = (body && (body.message || body.error_description || body.error)) || res.status;
+    throw new Error(msg);
+  }
+  return body;
+}
+const select = (table, query) => api(`/rest/v1/${table}?${query}`);
+
+/* ---------- LOGIN (identical flow to dashboard/index.html) ---------- */
+async function signIn(identifier, pin) {
+  const email = await api('/rest/v1/rpc/resolve_login_identifier', {
+    method: 'POST',
+    body: JSON.stringify({ identifier: identifier.trim() }),
+  });
+  if (!email) throw new Error('No employee found with that code or mobile number.');
+
+  session = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: JSON.stringify({ email, password: pin }),
+  });
+
+  const rows = await select('employees', `auth_user_id=eq.${session.user.id}&select=*`);
+  me = rows && rows[0];
+  if (!me) throw new Error('Signed in, but no employee record is linked to this login.');
+
+  localStorage.setItem('forgeos.collections.session', JSON.stringify(session));
+}
+
+function signOut() {
+  localStorage.removeItem('forgeos.collections.session');
+  session = null; me = null;
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+}
+
+function isAllowed(emp) {
+  if (!emp) return false;
+  if (emp.role === 'owner' || emp.role === 'plant_head') return true;
+  if (emp.role === 'manager' && emp.department === 'Accounts') return true;
+  return false;
+}
+
+/* ---------- LOAD ---------- */
+async function loadAll() {
+  const weeks = Number($('weeksSel').value) || 12;
+  const todayIST = istDate();
+  const sinceDate = addDays(weekStartOf(todayIST), -7 * (weeks - 1));
+
+  const safe = (p) => p.catch(e => { console.warn(e); return []; });
+  const [tasks, customers] = await Promise.all([
+    safe(select('collections_tasks', `opened_at=gte.${sinceDate}&select=id,customer_id,assigned_to,status,current_level,is_sticky,sla_deadline,last_escalated_at,opened_at,closed_at`)),
+    safe(select('collections_customers', 'select=id,total_overdue,is_disputed')),
+  ]);
+
+  const fetchedAt = istNow();
+  DATA = { tasks, customers, weeks, sinceDate, fetchedAt };
+  render();
+  loadScorecard(); // independent RPC — never blocks the charts above if it 404s
+}
+
+/* ---------- Per-person scorecard (collections_person_scorecard(), PATCH_143)
+   Kept fully independent of loadAll()/render(): a missing/undeployed RPC
+   (see the SCORING RECONCILIATION NOTE above) must never take down the
+   weekly trend charts, which are this page's own, always-available data. ---------- */
+async function loadScorecard() {
+  const el = $('scorecardTable');
+  el.innerHTML = '<div class="empty">Loading scorecard…</div>';
+  try {
+    const rows = await api('/rest/v1/rpc/collections_person_scorecard', { method: 'POST', body: JSON.stringify({}) });
+    renderScorecard(Array.isArray(rows) ? rows : []);
+  } catch (e) {
+    console.warn('collections_person_scorecard() not available:', e);
+    el.innerHTML = `<div class="empty">Scoring view not deployed yet (collections_person_scorecard() — see PATCH_143).
+      The weekly charts above are unaffected.</div>`;
+  }
+}
+
+function renderScorecard(rows) {
+  const el = $('scorecardTable');
+  if (!rows.length) { el.innerHTML = '<div class="empty">No one has been assigned a collections task yet.</div>'; return; }
+  const sorted = [...rows].sort((a, b) => (b.composite_score_v1 ?? -1) - (a.composite_score_v1 ?? -1));
+  const pct = (v) => v == null ? '—' : `${Number(v).toFixed(0)}%`;
+  const scoreCls = (v) => v == null ? 'flat' : v >= 75 ? 'good' : v >= 50 ? 'warn' : 'bad';
+  el.innerHTML = `<table><thead><tr>
+      <th>Person</th><th class="num">Closed</th><th class="num">SLA %</th>
+      <th class="num">Avg days</th><th class="num">Recovered</th><th class="num">Assigned</th>
+      <th class="num">Recovery %</th><th class="num">Composite (v1)</th>
+    </tr></thead><tbody>` +
+    sorted.map(r => `<tr>
+        <td>${esc(r.name)}<div class="dim">${esc(r.emp_code)}</div></td>
+        <td class="num">${r.tasks_closed ?? 0}</td>
+        <td class="num">${pct(r.sla_compliance_pct)}</td>
+        <td class="num">${r.avg_days_to_action == null ? '—' : Number(r.avg_days_to_action).toFixed(1)}</td>
+        <td class="num">${inr(r.recovered_amount)}</td>
+        <td class="num">${inr(r.assigned_amount)}</td>
+        <td class="num">${pct(r.recovery_pct)}</td>
+        <td class="num"><span class="pill ${scoreCls(r.composite_score_v1)}">${r.composite_score_v1 == null ? '—' : Number(r.composite_score_v1).toFixed(1)}</span></td>
+      </tr>`).join('') + '</tbody></table>';
+}
+
+/* ---------- Weekly bucketing ---------- */
+function buildWeeks() {
+  const todayIST = istDate();
+  const currentWeekStart = weekStartOf(todayIST);
+  const starts = [];
+  for (let i = DATA.weeks - 1; i >= 0; i--) starts.push(addDays(currentWeekStart, -7 * i));
+  return starts;
+}
+
+function render() {
+  const stamp = formatISTStamp(DATA.fetchedAt);
+  $('dataAsOf').textContent = `Data as of ${stamp.date}, ${stamp.time} IST · window: last ${DATA.weeks} weeks since ${DATA.sinceDate}`;
+
+  const custById = new Map(DATA.customers.map(c => [c.id, c]));
+  const weekStarts = buildWeeks();
+
+  const weekData = weekStarts.map(ws => {
+    const we = addDays(ws, 7);
+    const opened = DATA.tasks.filter(t => {
+      const d = istDateOf(t.opened_at);
+      return d && d >= ws && d < we;
+    });
+    const closed = DATA.tasks.filter(t => {
+      if (t.status !== 'closed' || !t.closed_at) return false;
+      const d = istDateOf(t.closed_at);
+      return d && d >= ws && d < we;
+    });
+    const compliant = closed.filter(t => !t.last_escalated_at);
+    const slaPct = closed.length ? (compliant.length / closed.length) * 100 : null;
+    const speeds = closed
+      .map(t => (new Date(t.closed_at) - new Date(t.opened_at)) / 86400000)
+      .filter(n => Number.isFinite(n) && n >= 0);
+    const avgDays = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : null;
+    const amountOpened = opened.reduce((s, t) => s + Number(custById.get(t.customer_id)?.total_overdue || 0), 0);
+    return { ws, we, opened: opened.length, closed: closed.length, slaPct, avgDays, amountOpened };
+  });
+
+  // ---- KPIs: trailing 4 weeks (or fewer if the window is shorter) ----
+  const trailing = weekData.slice(-4);
+  const trailingClosed = trailing.reduce((s, w) => s + w.closed, 0);
+  const trailingCompliantPct = (() => {
+    const totalClosed = trailing.reduce((s, w) => s + w.closed, 0);
+    if (!totalClosed) return null;
+    // Re-derive from raw counts rather than averaging percentages, so weeks
+    // with few closes don't get equal weight to busy weeks.
+    const totalCompliant = trailing.reduce((s, w) => s + (w.slaPct == null ? 0 : Math.round((w.slaPct / 100) * w.closed)), 0);
+    return (totalCompliant / totalClosed) * 100;
+  })();
+  const avgSpeedTrailing = (() => {
+    const vals = trailing.filter(w => w.avgDays != null);
+    if (!vals.length) return null;
+    return vals.reduce((s, w) => s + w.avgDays, 0) / vals.length;
+  })();
+  const currentOpenAmount = DATA.customers
+    .filter(c => !c.is_disputed)
+    .reduce((s, c) => s + Number(c.total_overdue || 0), 0);
+  const disputedCount = DATA.customers.filter(c => c.is_disputed).length;
+
+  const kpi = (label, value, sub, cls = '') => `<div class="card kpi ${cls}">
+    <div class="label">${esc(label)}</div><div class="value">${value}</div>
+    ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>`;
+  $('kpis').innerHTML =
+    kpi('SLA compliance, last 4wk', trailingCompliantPct == null ? '—' : `${trailingCompliantPct.toFixed(0)}%`,
+        `${trailingClosed} task(s) closed`, trailingCompliantPct == null ? '' : trailingCompliantPct >= 80 ? 'good' : trailingCompliantPct >= 50 ? 'warn' : 'bad') +
+    kpi('Avg days-to-action, last 4wk', avgSpeedTrailing == null ? '—' : avgSpeedTrailing.toFixed(1),
+        avgSpeedTrailing == null ? 'no closes yet' : 'days, opened → closed') +
+    kpi('Current overdue, all customers', inr(currentOpenAmount), 'current snapshot, non-disputed') +
+    kpi('Disputed accounts', disputedCount, 'routed out of the standard ladder');
+
+  renderVolumeChart(weekData);
+  renderSlaChart(weekData);
+  renderSpeedChart(weekData);
+  renderAmountChart(weekData);
+  renderWeekTable(weekData);
+
+  $('footer').textContent =
+    `${DATA.tasks.length} collections_tasks row(s) opened in this window, ${DATA.customers.length} collections_customers row(s) total. ` +
+    `SLA compliance here means "never breached" (last_escalated_at is null) — see this file's header comment for the reconciliation note.`;
+}
+
+/* ---------- small inline-SVG bar chart helper (same shape as
+   dashboard/index.html's renderTrend, generalized for a {label,value}[]
+   series with an optional second series for grouped bars). ---------- */
+function barChart(el, weeks, seriesFn, { stacked = false, colorFn, fmt = (v) => v.toFixed(0), unit = '' } = {}) {
+  if (!weeks.length) { el.innerHTML = '<div class="empty">No data in this window.</div>'; return; }
+  const W = 100, H = 36, gap = 0.8;
+  const n = weeks.length;
+  const bw = (W - gap * (n - 1)) / n;
+
+  const values = weeks.map(seriesFn);
+  const maxV = Math.max(1, ...values.flat());
+
+  let bars = '';
+  weeks.forEach((w, i) => {
+    const x = i * (bw + gap);
+    const vs = seriesFn(w);
+    const arr = Array.isArray(vs) ? vs : [vs];
+    if (stacked || arr.length === 1) {
+      let yCursor = H;
+      arr.forEach((v, si) => {
+        const h = Math.max(v > 0 ? 0.8 : 0, (v / maxV) * H);
+        yCursor -= h;
+        const color = colorFn ? colorFn(v, si, w) : 'var(--brand)';
+        bars += `<rect x="${x.toFixed(2)}" y="${yCursor.toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" fill="${color}" rx="0.3"><title>${weekLabel(w.ws)}: ${fmt(v)}${unit}</title></rect>`;
+      });
+    } else {
+      // grouped (side by side) bars within the slot
+      const sub = bw / arr.length;
+      arr.forEach((v, si) => {
+        const h = Math.max(v > 0 ? 0.8 : 0, (v / maxV) * H);
+        const color = colorFn ? colorFn(v, si, w) : 'var(--brand)';
+        bars += `<rect x="${(x + si * sub).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${(sub * 0.85).toFixed(2)}" height="${h.toFixed(2)}" fill="${color}" rx="0.3"><title>${weekLabel(w.ws)}: ${fmt(v)}${unit}</title></rect>`;
+      });
+    }
+  });
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block">${bars}</svg>
+    <div class="row dim" style="margin-top:8px">
+      <span>${weekLabel(weeks[0].ws)}</span><div class="spacer"></div><span>${weekLabel(weeks[weeks.length - 1].ws)}</span>
+    </div>`;
+}
+
+function renderVolumeChart(weekData) {
+  barChart($('volumeChart'), weekData, w => [w.opened, w.closed], {
+    colorFn: (v, si) => si === 0 ? 'var(--warn)' : 'var(--good)',
+    fmt: (v) => String(v),
+  });
+}
+
+function renderSlaChart(weekData) {
+  barChart($('slaChart'), weekData, w => w.slaPct == null ? 0 : w.slaPct, {
+    colorFn: (v) => v >= 80 ? 'var(--good)' : v >= 50 ? 'var(--warn)' : v > 0 ? 'var(--bad)' : 'var(--line)',
+    fmt: (v) => v.toFixed(0),
+    unit: '%',
+  });
+}
+
+function renderSpeedChart(weekData) {
+  barChart($('speedChart'), weekData, w => w.avgDays == null ? 0 : w.avgDays, {
+    colorFn: (v) => v === 0 ? 'var(--line)' : v <= 1 ? 'var(--good)' : v <= 3 ? 'var(--warn)' : 'var(--bad)',
+    fmt: (v) => v.toFixed(1),
+    unit: ' days',
+  });
+}
+
+function renderAmountChart(weekData) {
+  barChart($('amountChart'), weekData, w => w.amountOpened, {
+    colorFn: () => 'var(--brand)',
+    fmt: (v) => inr(v),
+  });
+}
+
+function renderWeekTable(weekData) {
+  $('weekTable').innerHTML = `<table><thead><tr>
+      <th>Week of</th><th class="num">Opened</th><th class="num">Closed</th>
+      <th class="num">SLA compliance</th><th class="num">Avg days-to-action</th><th class="num">₹ entering queue</th>
+    </tr></thead><tbody>` +
+    [...weekData].reverse().map(w => `<tr>
+        <td>${weekLabel(w.ws)} – ${weekLabel(addDays(w.we, -1))}</td>
+        <td class="num">${w.opened}</td>
+        <td class="num">${w.closed}</td>
+        <td class="num">${w.slaPct == null ? '—' : w.slaPct.toFixed(0) + '%'}</td>
+        <td class="num">${w.avgDays == null ? '—' : w.avgDays.toFixed(1)}</td>
+        <td class="num">${inr(w.amountOpened)}</td>
+      </tr>`).join('') + '</tbody></table>';
+}
+
+function flash(msg, kind = 'ok') {
+  const n = $('notice');
+  n.textContent = msg;
+  n.className = kind === 'ok' ? 'ok' : 'error';
+  setTimeout(() => n.classList.add('hidden'), 4000);
+}
+
+async function start() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('whoami').textContent = `${me.name} · ${me.role.replace(/_/g, ' ')}`;
+
+  if (!isAllowed(me)) {
+    $('app').innerHTML = `<div class="card" style="margin-top:40px">
+      <h2>This dashboard is for the owner, plant head, or Accounts</h2>
+      <p class="muted">You are signed in as ${esc(me.name)} (${esc((me.role || '').replace(/_/g, ' '))}).
+      This board is whole-system trend visibility, which your account is not meant to see.</p>
+      <button onclick="location.reload()">Back to sign in</button></div>`;
+    localStorage.removeItem('forgeos.collections.session');
+    return;
+  }
+  await loadAll();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('forgeos.collections.session');
+  if (saved) {
+    try {
+      session = JSON.parse(saved);
+      select('employees', `auth_user_id=eq.${session.user.id}&select=*`)
+        .then(rows => { me = rows && rows[0]; if (me) start(); else signOut(); })
+        .catch(() => signOut());
+    } catch { signOut(); }
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginError').classList.add('hidden');
+    $('loginBtn').disabled = true;
+    try {
+      await signIn($('identifier').value, $('pin').value);
+      await start();
+    } catch (err) {
+      $('loginError').textContent = err.message || 'Could not sign in.';
+      $('loginError').classList.remove('hidden');
+    } finally {
+      $('loginBtn').disabled = false;
+    }
+  });
+
+  $('refreshBtn').addEventListener('click', () => loadAll().then(() => flash('Refreshed.')).catch(e => flash(e.message, 'error')));
+  $('weeksSel').addEventListener('change', () => loadAll().catch(e => flash(e.message, 'error')));
+  $('printBtn').addEventListener('click', () => window.print());
+  $('logoutBtn').addEventListener('click', signOut);
+});
+</script>
+</body>
+</html>

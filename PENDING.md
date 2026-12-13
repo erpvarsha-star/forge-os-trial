@@ -1,5 +1,11 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
+> **Merge note, 13 Dec 2026:** a different session merged the VFPL Collections module into the base
+> branch and wrote its own "read this first" block (below, now labeled PREVIOUS STATE). Payroll is
+> kept on top because it has no blocker and is genuinely overdue (November salary still unpaid);
+> Collections is fully merged/live but blocked purely on Yash creating one Google Cloud secret — there
+> is nothing to build there until he does. If Yash says otherwise, reorder.
+
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
 **Full background, the HR-sheet comparison, column blueprint and every owner decision: `November26.md`.**
@@ -111,6 +117,72 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 13 Dec 2026 (Collections module merged) <<<
+
+## VFPL Collections Accountability Module — MERGED into `claude/forge-os-backend-setup-7woj4t` (PR #119, squash commit `e5d07a0`, 13 Dec 2026)
+
+Full scoping/decisions/build history: `docs/collections/PLAN.md` + `docs/collections/DIAGRAMS.md`. Do
+not re-litigate anything marked LOCKED there (escalation ladder, amount/aging tiers, SLA, scoring
+formula, `total_overdue`→"ERP Overdue" mapping — all signed off by Yash, 13 Dec 2026).
+
+**Live and confirmed working:**
+- Core schema (`collections_customers/tasks/outcomes`, RLS, 6 policies) + call-list additive
+  migration (1 column + 3 functions) + outcome-form additive migration (1 trigger + 2 functions) —
+  all applied to the live Forge OS Supabase project (`odfwtdpvpfzdrznvurru`), verified via
+  `get_advisors` (zero new findings).
+- 3 edge functions **ACTIVE v1**: `collections-reminder`, `collections-escalation`, `collections-sync`
+  (auto-deployed by `deploy-functions.yml` on merge — confirmed via `list_edge_functions`).
+- 2 web dashboards live via `deploy-dashboard.yml`: `dashboard/collections-today.html`,
+  `dashboard/collections-trends.html` (same pattern as `dashboard/index.html`, Owner/plant_head/
+  Accounts-manager gated).
+- Call-list screens (worker/manager/plant-head), outcome-capture form, all wired into tab nav per
+  CLAUDE.md's `<Tabs.Screen>` rule.
+- **APK build auto-triggered by the merge** (`app/**`/`components/**`/`hooks/**`/`i18n/**`/`types/**`
+  all changed) — check `https://github.com/erpvarsha-star/forge-os-trial/actions` for "Build Android
+  APK" before telling Yash a new APK is ready; do not assume it finished just because this file says so.
+
+**NOT yet live — genuinely blocked, not a decision:**
+- `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` Supabase secret — **only Yash can create this** (Google Cloud
+  service-account setup). Until it exists, `collections-sync`'s cron is pointless to enable (every run
+  would just fail on the missing secret).
+- `supabase/migrations/20261214010000_collections_sync_and_assignment.sql` (the sync-bridge migration
+  itself, incl. `assign_collections_tasks()`) — **not yet applied live**. Apply only after the secret
+  above exists. Re-check `select jobname, schedule from cron.job` for collisions at apply time (this
+  was last checked 13 Dec 2026; don't trust a 3-day-old check).
+- `scripts/PATCH_143_collections_reminder_escalation_cron_13Dec2026.sql` (reminder + escalation cron
+  registration) — **not yet applied**, but its only original blocker (functions not deployed) is now
+  resolved. Safe to apply now if asked — with zero `collections_tasks` rows (sync hasn't run), it will
+  just no-op every run until real data exists. Re-check cron collisions at apply time regardless.
+
+**Paste-in starter prompt for the next session:**
+
+> Continue the VFPL Collections Accountability Module. It merged into `claude/forge-os-backend-setup-7woj4t`
+> on 13 Dec 2026 (PR #119, commit `e5d07a0`) — core schema, 3 edge functions, 2 dashboards, call-list
+> screens and outcome form are all live. Read `docs/collections/PLAN.md` in full (especially the
+> top status block) and `PENDING.md`'s current RESUME STATE block before doing anything else.
+>
+> First, confirm live state yourself rather than trusting this prompt: `list_edge_functions` for
+> `collections-reminder`/`collections-escalation`/`collections-sync` (should be ACTIVE), and check
+> whether Yash has created the `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` Supabase secret yet (ask him if
+> unclear — do not guess or fabricate a value).
+>
+> If the secret now exists: apply `supabase/migrations/20261214010000_collections_sync_and_assignment.sql`
+> (re-check cron collisions first, live), confirm `collections-sync` runs cleanly against the real
+> Google Sheet, then apply `scripts/PATCH_143_collections_reminder_escalation_cron_13Dec2026.sql` too.
+> Verify a few real `collections_customers`/`collections_tasks` rows land correctly against the
+> amount/aging tiers already locked in PLAN.md before telling Yash this is fully live end-to-end.
+>
+> If the secret still doesn't exist: tell Yash that's the only remaining blocker and don't build
+> anything further on this module until he provides it — there's nothing else useful to do here
+> until then.
+>
+> Separately, confirm the APK build that auto-triggered from the merge actually succeeded
+> (`gh api repos/erpvarsha-star/forge-os-trial/actions/runs` for the run on commit `e5d07a0`) and that
+> `https://github.com/erpvarsha-star/forge-os-trial/releases/latest/download/app-release.apk` serves
+> it, before telling Yash a new build is ready to install.
 
 ---
 
