@@ -20,6 +20,36 @@ Do **not** re-litigate anything already in §4 (Decisions locked) — those are 
 touch any live Forge OS table outside read-only `employees` lookups without explicit sign-off
 (§10 guardrails still apply).
 
+**Repos/connections needed to resume:**
+- `erpvarsha-star/forge-os-trial` — push access (PR #118, branch `docs/collections-module-scoping`,
+  holds this file and `DIAGRAMS.md`; merge it if not already merged).
+- Supabase — Forge OS project, ref `odfwtdpvpfzdrznvurru` — read-only is enough for step 1 above;
+  anything beyond `employees`/`email_tasks` reads needs Yash's go-ahead per the guardrails.
+- Google Sheets (only if picking up the separate, independent email-routing fix in §3/§9 item 6)
+  — the live Collections Engine Apps Script source still hasn't been obtained.
+
+**Paste-in starter prompt for the next session:**
+
+> Continue the VFPL Collections Accountability Module. Full context, decisions, and open items
+> are recorded in `erpvarsha-star/forge-os-trial`, PR #118 (branch
+> `docs/collections-module-scoping` — merge it if you haven't). Read `docs/collections/PLAN.md`
+> (especially this SESSION START block and §9 open items) and `docs/collections/DIAGRAMS.md`
+> before doing anything else — do not re-ask questions already answered there.
+>
+> First action: using Supabase (project ref `odfwtdpvpfzdrznvurru`, Forge OS — access already
+> approved), read-only query the `employees` table for everyone based in Aurangabad plus Kajal's
+> record (VFL1567, Pune), to resolve the two still-unnamed identities: "Sanjay" and the
+> Accounts/"ssupsande" escalation contact referenced in the Google Sheets Collections Engine
+> CONFIG. Also check the shape of the existing `email_tasks` table while you're in there (§8
+> reuse note).
+>
+> Then get my sign-off on: the final `collections_*` schema, exact SLA timing for the reassign
+> escalation ladder, and whether the §12 follow-up-message feature ships in v1. Do not deploy
+> any schema change or touch any live Forge OS table beyond the read-only `employees`/
+> `email_tasks` lookups without my explicit go-ahead at that step.
+>
+> Ask one question at a time, multiple-choice where it fits.
+
 ---
 
 ## 1. Why this exists
