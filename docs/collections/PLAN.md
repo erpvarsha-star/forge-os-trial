@@ -1,6 +1,21 @@
 # VFPL Collections Accountability Module — Scoping & Decisions Log
 
-_Status: scoping complete, build not started. Last updated: 14-Dec-2026, 02:24 IST._
+_Status: schema deployed live (13-Dec-2026 IST), 5 build agents launched for the rest of the DAG. Last updated: 13-Dec-2026 IST._
+
+## ✅ 13-Dec-2026 — Migration deployed live
+
+Yash gave explicit go-ahead (in-conversation, not the earlier background-task notification, which
+was correctly held back pending real confirmation). `supabase/migrations/20261214_collections_module.sql`
+was re-reviewed against §4/§5/§9's locked decisions, applied to the live Forge OS Supabase project
+(ref `odfwtdpvpfzdrznvurru`), and verified: `collections_customers`, `collections_tasks`,
+`collections_outcomes` exist, RLS enabled on all three, exactly the 6 designed policies present,
+no DELETE policy on any (matches CLAUDE.md posture), `get_advisors` shows zero new lint issues
+(all existing warnings predate this migration). `employees.id`/`auth_user_id` confirmed uuid,
+`role`/`department` confirmed text — matches the migration's FK/RLS assumptions exactly.
+
+Five parallel agents launched next to build the rest of DIAGRAMS.md §1's DAG (sync/assignment,
+reminder/escalation, call-list screen, outcome form + scoring, two dashboards) — see bottom of
+this file for per-agent status once they report back.
 _This file exists because the scoping conversation ran long — read this instead of re-deriving context._
 
 ---
