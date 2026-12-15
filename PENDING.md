@@ -1,3 +1,30 @@
+# >>> RESUME STATE 15 Dec 2026 (VFL5467 re-login fix) — READ THIS FIRST <<<
+
+## VFL5467 Khwaja Moizuddin — login report investigated and closed. Nothing pending from this.
+
+HR reported (screenshots) he still couldn't log in despite the 9 Dec "registration unblocked" note.
+Investigated live rather than trusting that note: `employees`/`auth.users` state, RLS grants on
+`resolve_login_identifier`/`reset_employee_pin`, and the PIN-reset formula were all already correct —
+**no server-side corruption was found.** Two real, narrower gaps closed instead:
+
+1. **`scripts/PATCH_145_vfl5467_metadata_and_phone_15Dec2026.sql`** — records (idempotently) the 9 Dec
+   `raw_user_meta_data` fix that had only ever been applied live with no script to show for it, plus
+   adds his phone (`+919607757767`, given by Yash this session, never guessed) — PATCH_142 had
+   explicitly flagged phone as not-yet-given back on 6 Dec.
+2. **Real code bug fixed**: `hooks/useAuth.ts`'s `resolveIdentifier()` collapsed "the login RPC call
+   itself failed" (network/transient) and "no such employee" into the same `null` → both showed the
+   employee "Number not registered. Contact HR." — misleading when the account was actually fine. Now
+   returns a discriminated `{status:'ok'|'not_found'|'rpc_error'}`; `app/(auth)/login.tsx` shows a new
+   `auth.connectionError` i18n string (en+hi added) for the RPC-failure case instead of the wrong
+   "not registered" message. Verified via `tsc --noEmit` — 0 new errors (7 pre-existing, unrelated,
+   in `permissions-onboarding.tsx`/`FormsScreen.tsx`, confirmed present with this change stashed out).
+
+**His account was confirmed correct and login-ready at the time of this fix**: `is_active=true`,
+`auth_user_id` linked, starting PIN `005467` live since the 14 Dec reset. If he still can't log in
+after this, it's a new report, not a repeat of this one — don't assume it's the same root cause.
+
+---
+
 # >>> RESUME STATE 13 Dec 2026 (Collections module merged) — READ THIS FIRST <<<
 
 ## VFPL Collections Accountability Module — MERGED into `claude/forge-os-backend-setup-7woj4t` (PR #119, squash commit `e5d07a0`, 13 Dec 2026)

@@ -29,13 +29,25 @@ interface AuthState {
  * The lookup has to happen while still signed out, and RLS correctly hides the
  * employees table from anonymous callers, so this goes through the
  * SECURITY DEFINER resolver that returns only the email string.
+ *
+ * Returns a discriminated result rather than `string | null` so the RPC call
+ * itself failing (network blip, timeout, permission error) is never confused
+ * with the RPC genuinely returning no match — the two used to collapse into
+ * the same `null` and both surfaced to the user as "not registered", sending
+ * HR on a wild goose chase for an account that was actually fine.
  */
-async function resolveIdentifier(identifier: string): Promise<string | null> {
+type ResolveIdentifierResult =
+  | { status: 'ok'; email: string }
+  | { status: 'not_found' }
+  | { status: 'rpc_error' }
+
+async function resolveIdentifier(identifier: string): Promise<ResolveIdentifierResult> {
   const { data, error } = await supabase.rpc('resolve_login_identifier', {
     identifier: identifier.trim(),
   })
-  if (error || !data) return null
-  return data as string
+  if (error) return { status: 'rpc_error' }
+  if (!data) return { status: 'not_found' }
+  return { status: 'ok', email: data as string }
 }
 
 export function useAuth() {
@@ -144,12 +156,15 @@ export function useAuth() {
    * and JWT handling are all stock Supabase rather than anything hand-rolled.
    */
   const signInWithPin = async (identifier: string, pin: string) => {
-    const email = await resolveIdentifier(identifier)
-    if (!email) {
+    const resolved = await resolveIdentifier(identifier)
+    if (resolved.status === 'rpc_error') {
+      return { error: { message: 'CONNECTION_ERROR' } as { message: string } }
+    }
+    if (resolved.status === 'not_found') {
       return { error: { message: 'NOT_FOUND' } as { message: string } }
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password: pin })
+    const { error } = await supabase.auth.signInWithPassword({ email: resolved.email, password: pin })
     if (error) {
       return { error: { message: 'BAD_PIN' } as { message: string } }
     }
