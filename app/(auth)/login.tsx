@@ -59,6 +59,8 @@ export default function LoginScreen() {
       setError(
         signInError.message === 'NOT_FOUND'
           ? t('auth.notRegistered')
+          : signInError.message === 'CONNECTION_ERROR'
+          ? t('auth.connectionError')
           : t('auth.wrongPin')
       )
       setIsSubmitting(false)

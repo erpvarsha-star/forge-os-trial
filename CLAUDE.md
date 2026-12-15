@@ -1,4 +1,4 @@
-# Forge OS — Claude Code Project Context · last updated 9 Dec 2026 · 191 lines
+# Forge OS — Claude Code Project Context · last updated 15 Dec 2026 · 191 lines
 
 **Company**: Varsha Forgings Pvt Ltd (VFPL), Aurangabad · **App**: Forge OS — bilingual (EN/HI) React Native attendance + HR (Expo SDK 51 + Supabase). **Branch**: `claude/forge-os-backend-setup-7woj4t` (authoritative — still confirm yourself with `git log/status/branch -a` at session start).
 
@@ -183,7 +183,7 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
 - VFL1527 phone deliberately NULL (shares the company security number with VFL1520).
 - VFL5463 = legitimate **rejoin** of VFL5337 (Manoj Wagh) — approve normally, not a duplicate.
 - `ctc_annual` is **auto-derived = 12 × monthly total**; never typed by HR.
-- VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added.
+- VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added. Phone `+919607757767` added 15 Dec 2026 (given by Yash, not guessed).
 
 ## Netlify (owner, 11 Dec 2026, 🔒)
 - **Netlify deploy previews are costing the owner's build-minute credits and must be OFF.** Two

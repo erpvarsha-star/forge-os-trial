@@ -1,10 +1,12 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026:** a different session merged the VFPL Collections module into the base
-> branch and wrote its own "read this first" block (below, now labeled PREVIOUS STATE). Payroll is
-> kept on top because it has no blocker and is genuinely overdue (November salary still unpaid);
-> Collections is fully merged/live but blocked purely on Yash creating one Google Cloud secret — there
-> is nothing to build there until he does. If Yash says otherwise, reorder.
+> **Merge note, 13 Dec 2026 (updated 15 Dec 2026):** other sessions have twice merged their own "read
+> this first" blocks into the base branch while this one was open — first the VFPL Collections module
+> (13 Dec), then a VFL5467 re-login fix (15 Dec) — both now demoted to PREVIOUS STATE below, content
+> preserved in full. Payroll stays on top because it has no blocker and is genuinely overdue (November
+> salary still unpaid); Collections is fully merged/live but blocked purely on Yash creating one Google
+> Cloud secret; the VFL5467 fix is closed and needs no follow-up unless a new report comes in. If Yash
+> says otherwise, reorder.
 
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
@@ -117,6 +119,33 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 15 Dec 2026 (VFL5467 re-login fix) <<<
+
+## VFL5467 Khwaja Moizuddin — login report investigated and closed. Nothing pending from this.
+
+HR reported (screenshots) he still couldn't log in despite the 9 Dec "registration unblocked" note.
+Investigated live rather than trusting that note: `employees`/`auth.users` state, RLS grants on
+`resolve_login_identifier`/`reset_employee_pin`, and the PIN-reset formula were all already correct —
+**no server-side corruption was found.** Two real, narrower gaps closed instead:
+
+1. **`scripts/PATCH_145_vfl5467_metadata_and_phone_15Dec2026.sql`** — records (idempotently) the 9 Dec
+   `raw_user_meta_data` fix that had only ever been applied live with no script to show for it, plus
+   adds his phone (`+919607757767`, given by Yash this session, never guessed) — PATCH_142 had
+   explicitly flagged phone as not-yet-given back on 6 Dec.
+2. **Real code bug fixed**: `hooks/useAuth.ts`'s `resolveIdentifier()` collapsed "the login RPC call
+   itself failed" (network/transient) and "no such employee" into the same `null` → both showed the
+   employee "Number not registered. Contact HR." — misleading when the account was actually fine. Now
+   returns a discriminated `{status:'ok'|'not_found'|'rpc_error'}`; `app/(auth)/login.tsx` shows a new
+   `auth.connectionError` i18n string (en+hi added) for the RPC-failure case instead of the wrong
+   "not registered" message. Verified via `tsc --noEmit` — 0 new errors (7 pre-existing, unrelated,
+   in `permissions-onboarding.tsx`/`FormsScreen.tsx`, confirmed present with this change stashed out).
+
+**His account was confirmed correct and login-ready at the time of this fix**: `is_active=true`,
+`auth_user_id` linked, starting PIN `005467` live since the 14 Dec reset. If he still can't log in
+after this, it's a new report, not a repeat of this one — don't assume it's the same root cause.
 
 ---
 
