@@ -1,6 +1,38 @@
-# >>> RESUME STATE 15 Dec 2026 (VFL5467 re-login fix) — READ THIS FIRST <<<
+# >>> RESUME STATE 17 Dec 2026 (VFL5467/CON24 login — REAL fix, finally) — READ THIS FIRST <<<
 
-## VFL5467 Khwaja Moizuddin — login report investigated and closed. Nothing pending from this.
+## VFL5467 Khwaja Moizuddin + CON24 Shriram Pawar — root cause found and fixed. Nothing pending from this.
+
+The 15 Dec fix below (metadata/phone/UI-message) did **not** actually solve his login — he reported
+"same error" two days later. Re-investigated from scratch rather than assuming the same cause, and
+found the real bug: **zero rows in `auth.identities`** for both him and (newly discovered)
+CON24 — GoTrue needs that row, not just `auth.users`, to resolve password-grant sign-in. The password
+hash was correct the whole time (`crypt()` verified it repeatedly); without `auth.identities`, login
+fails forever as generic "Incorrect PIN" with no diagnostic signal beyond `last_sign_in_at` staying
+`null`. Caused by manual one-off `insert into auth.users` scripts (`PATCH_142` for VFL5467; an
+undated ~28 Sep script for CON24) bypassing `approve_salary_change_request()`, which has always done
+this correctly for in-app new hires.
+
+**Fixed, DB-only, nothing in `app/`/`components/`/`hooks/`/`i18n/`/`types/` touched — no APK build
+needed for this fix**:
+1. **`scripts/PATCH_146_auth_identities_fix_17Dec2026.sql`** — inserted the missing `auth.identities`
+   row for both VFL5467 and CON24; system-wide audit confirmed zero other employees have this gap.
+2. **`reset_employee_pin()` hardened** to self-heal a missing `auth.identities` row on every future
+   call, so this can't recur undetected from a future one-off provisioning mistake.
+3. Full write-up in CLAUDE.md under "VFL5467/CON24 login saga" — read that before touching either
+   employee's login again, and before assuming CON24's PATCH_67/69/73 ever actually fixed his login
+   (they didn't — PIN-formula fixes only).
+
+**Verified live**: `auth.identities` row count = 1 for both, correct PIN hash match for both,
+`reset_employee_pin()` body read back matches exactly what was written, grants intact, no new
+advisor findings. **Not verifiable from this sandbox**: an actual end-to-end login attempt on
+Khwaja's device — outbound `*.supabase.co` is proxy-blocked here. **If he still can't log in after
+this, it's a genuinely new report — don't assume the same root cause a third time.**
+
+---
+
+# >>> RESUME STATE 15 Dec 2026 (VFL5467 re-login fix — superseded, see 17 Dec above) <<<
+
+## This fix was real but did NOT solve his login. Kept for history only — see 17 Dec block above.
 
 HR reported (screenshots) he still couldn't log in despite the 9 Dec "registration unblocked" note.
 Investigated live rather than trusting that note: `employees`/`auth.users` state, RLS grants on
@@ -19,9 +51,8 @@ Investigated live rather than trusting that note: `employees`/`auth.users` state
    "not registered" message. Verified via `tsc --noEmit` — 0 new errors (7 pre-existing, unrelated,
    in `permissions-onboarding.tsx`/`FormsScreen.tsx`, confirmed present with this change stashed out).
 
-**His account was confirmed correct and login-ready at the time of this fix**: `is_active=true`,
-`auth_user_id` linked, starting PIN `005467` live since the 14 Dec reset. If he still can't log in
-after this, it's a new report, not a repeat of this one — don't assume it's the same root cause.
+**This did NOT fix his login** — confirmed false by the 17 Dec block above. Kept here only as a record
+of what was tried and ruled out.
 
 ---
 
