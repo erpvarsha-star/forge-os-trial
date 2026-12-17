@@ -1,4 +1,4 @@
-# Forge OS — Claude Code Project Context · last updated 15 Dec 2026 · 191 lines
+# Forge OS — Claude Code Project Context · last updated 17 Dec 2026 · 199 lines
 
 **Company**: Varsha Forgings Pvt Ltd (VFPL), Aurangabad · **App**: Forge OS — bilingual (EN/HI) React Native attendance + HR (Expo SDK 51 + Supabase). **Branch**: `claude/forge-os-backend-setup-7woj4t` (authoritative — still confirm yourself with `git log/status/branch -a` at session start).
 
@@ -140,6 +140,12 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
 - `fraud-detector`'s `gps_check` **FAILS OPEN** on a network error; a mock-location *flag* hard-blocks.
 - Cutting table's `Shift` column = **SUBMITTER NAME**, not a shift; responsibility is many-to-many (never one-owner-per-department).
 - Photos via **`components/PhotoCapture`**, never a hardcoded/placeholder URL.
+- **A manual `insert into auth.users` MUST also insert the matching `auth.identities` row** (17 Dec 2026, PATCH_146;
+  see "VFL5467/CON24 login saga" below) — GoTrue needs it to resolve password-grant sign-in. Missing it gives a
+  password hash that is 100% correct and verifiable (`crypt()` matches) but sign-in fails forever as "Incorrect
+  PIN," with `last_sign_in_at` staying null as the only tell. Always provision new-hire login through
+  `approve_salary_change_request()` (gets this right already) — never a one-off hand-written `auth.users` insert.
+  `reset_employee_pin()` now self-heals a missing `auth.identities` row on every call, as a safety net.
 
 ## App build
 - Yash only installs the **latest** APK — `apk-N` must always download/install cleanly.
@@ -183,7 +189,35 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
 - VFL1527 phone deliberately NULL (shares the company security number with VFL1520).
 - VFL5463 = legitimate **rejoin** of VFL5337 (Manoj Wagh) — approve normally, not a duplicate.
 - `ctc_annual` is **auto-derived = 12 × monthly total**; never typed by HR.
-- VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added. Phone `+919607757767` added 15 Dec 2026 (given by Yash, not guessed).
+- VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added. Phone `+919607757767` added 15 Dec 2026 (given by Yash, not guessed). **Login root-caused and fixed 17 Dec 2026** — see "VFL5467/CON24 login saga" below; do not re-open as a new bug if it was reported again before 17 Dec.
+- CON24 Shriram Pawar — PATCH_67/69/73 (Sep/Oct 2026) corrected his PIN *formula* only; they did **not** fix his
+  login. His actual login bug (missing `auth.identities`) wasn't found/fixed until **17 Dec 2026** alongside
+  VFL5467 — see below. He may not have successfully logged in before that date; don't assume those earlier
+  patches mean his access has ever worked.
+
+## VFL5467/CON24 login saga — root cause, finally (17 Dec 2026)
+**Why this took 6 sessions:** every earlier session correctly verified `employees`/`auth.users` state (is_active,
+auth_user_id, password hash via `crypt()` — all genuinely fine every time) and concluded there was no server-side
+bug, or fixed a real-but-secondary issue (9 Dec metadata, 15 Dec phone + `NOT_FOUND`/`CONNECTION_ERROR` UI
+conflation in `hooks/useAuth.ts` / `app/(auth)/login.tsx`) — all true fixes, none of which touched the actual
+cause, because it was never in a table any of those checks looked at.
+- **Real cause**: zero rows in `auth.identities` for the affected user. GoTrue needs that row (not just
+  `auth.users`) to resolve password-grant sign-in. A correct password hash with no `auth.identities` row still
+  fails every login attempt, forever, as a generic "Incorrect PIN" — indistinguishable from a wrong PIN from the
+  UI or from `auth.users` alone. The only server-side tell is `auth.users.last_sign_in_at` staying `null` no
+  matter how many times the PIN is reset.
+- **Isolated to**: manual one-off `insert into auth.users` scripts that bypass `approve_salary_change_request()`
+  (the in-app new-hire RPC, which has always inserted `auth.identities` correctly). Caused by `PATCH_142`
+  (VFL5467, 6 Dec) and an undated manual script for CON24 (~28 Sep).
+- **Fixed** (`PATCH_146`, live via Supabase MCP): inserted the missing `auth.identities` row for both VFL5467
+  and CON24 (shape matched to a known-working employee's own row); system-wide audit confirmed zero other
+  employees have this gap. Hardened `reset_employee_pin()` to self-heal a missing `auth.identities` row on every
+  future call, so a future one-off provisioning mistake can't survive a PIN reset undetected.
+- **Verified live**: `auth.identities` row count = 1 for both, correct PIN hash match for both, function body
+  read back via `pg_get_functiondef()` matches exactly what was written, `proacl` grants intact,
+  `get_advisors(security)` shows no new findings. **Not verifiable from this sandbox**: an actual end-to-end
+  login on Khwaja's device (outbound `*.supabase.co` calls are proxy-blocked here) — if he still can't log in
+  after this, treat it as a genuinely new report, not a repeat, and don't assume the same root cause again.
 
 ## Netlify (owner, 11 Dec 2026, 🔒)
 - **Netlify deploy previews are costing the owner's build-minute credits and must be OFF.** Two

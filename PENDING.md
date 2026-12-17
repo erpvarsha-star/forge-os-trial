@@ -1,12 +1,14 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026 (updated 15 Dec 2026):** other sessions have twice merged their own "read
-> this first" blocks into the base branch while this one was open — first the VFPL Collections module
-> (13 Dec), then a VFL5467 re-login fix (15 Dec) — both now demoted to PREVIOUS STATE below, content
-> preserved in full. Payroll stays on top because it has no blocker and is genuinely overdue (November
-> salary still unpaid); Collections is fully merged/live but blocked purely on Yash creating one Google
-> Cloud secret; the VFL5467 fix is closed and needs no follow-up unless a new report comes in. If Yash
-> says otherwise, reorder.
+> **Merge note, 13 Dec 2026 (updated 17 Dec 2026):** other sessions have repeatedly merged their own
+> "read this first" blocks into the base branch while this one was open — the VFPL Collections module
+> (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), and its real root-cause fix
+> (17 Dec) — all now demoted to PREVIOUS STATE below, content preserved in full (the 15 Dec block is
+> kept only as a record of what was tried and ruled out; the 17 Dec block is the one that actually
+> fixed it). Payroll stays on top because it has no blocker and is genuinely overdue (November salary
+> still unpaid); Collections is fully merged/live but blocked purely on Yash creating one Google Cloud
+> secret; the VFL5467/CON24 login issue is closed and needs no follow-up unless a new report comes in.
+> If Yash says otherwise, reorder.
 
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
@@ -122,9 +124,41 @@ figures in them are superseded — do not reuse without re-deriving): `/tmp/clau
 
 ---
 
-# >>> PREVIOUS STATE 15 Dec 2026 (VFL5467 re-login fix) <<<
+# >>> PREVIOUS STATE 17 Dec 2026 (VFL5467/CON24 login — REAL fix, finally) <<<
 
-## VFL5467 Khwaja Moizuddin — login report investigated and closed. Nothing pending from this.
+## VFL5467 Khwaja Moizuddin + CON24 Shriram Pawar — root cause found and fixed. Nothing pending from this.
+
+The 15 Dec fix below (metadata/phone/UI-message) did **not** actually solve his login — he reported
+"same error" two days later. Re-investigated from scratch rather than assuming the same cause, and
+found the real bug: **zero rows in `auth.identities`** for both him and (newly discovered)
+CON24 — GoTrue needs that row, not just `auth.users`, to resolve password-grant sign-in. The password
+hash was correct the whole time (`crypt()` verified it repeatedly); without `auth.identities`, login
+fails forever as generic "Incorrect PIN" with no diagnostic signal beyond `last_sign_in_at` staying
+`null`. Caused by manual one-off `insert into auth.users` scripts (`PATCH_142` for VFL5467; an
+undated ~28 Sep script for CON24) bypassing `approve_salary_change_request()`, which has always done
+this correctly for in-app new hires.
+
+**Fixed, DB-only, nothing in `app/`/`components/`/`hooks/`/`i18n/`/`types/` touched — no APK build
+needed for this fix**:
+1. **`scripts/PATCH_146_auth_identities_fix_17Dec2026.sql`** — inserted the missing `auth.identities`
+   row for both VFL5467 and CON24; system-wide audit confirmed zero other employees have this gap.
+2. **`reset_employee_pin()` hardened** to self-heal a missing `auth.identities` row on every future
+   call, so this can't recur undetected from a future one-off provisioning mistake.
+3. Full write-up in CLAUDE.md under "VFL5467/CON24 login saga" — read that before touching either
+   employee's login again, and before assuming CON24's PATCH_67/69/73 ever actually fixed his login
+   (they didn't — PIN-formula fixes only).
+
+**Verified live**: `auth.identities` row count = 1 for both, correct PIN hash match for both,
+`reset_employee_pin()` body read back matches exactly what was written, grants intact, no new
+advisor findings. **Not verifiable from this sandbox**: an actual end-to-end login attempt on
+Khwaja's device — outbound `*.supabase.co` is proxy-blocked here. **If he still can't log in after
+this, it's a genuinely new report — don't assume the same root cause a third time.**
+
+---
+
+# >>> PREVIOUS STATE 15 Dec 2026 (VFL5467 re-login fix — superseded, see 17 Dec above) <<<
+
+## This fix was real but did NOT solve his login. Kept for history only — see 17 Dec block above.
 
 HR reported (screenshots) he still couldn't log in despite the 9 Dec "registration unblocked" note.
 Investigated live rather than trusting that note: `employees`/`auth.users` state, RLS grants on
@@ -143,9 +177,8 @@ Investigated live rather than trusting that note: `employees`/`auth.users` state
    "not registered" message. Verified via `tsc --noEmit` — 0 new errors (7 pre-existing, unrelated,
    in `permissions-onboarding.tsx`/`FormsScreen.tsx`, confirmed present with this change stashed out).
 
-**His account was confirmed correct and login-ready at the time of this fix**: `is_active=true`,
-`auth_user_id` linked, starting PIN `005467` live since the 14 Dec reset. If he still can't log in
-after this, it's a new report, not a repeat of this one — don't assume it's the same root cause.
+**This did NOT fix his login** — confirmed false by the 17 Dec block above. Kept here only as a record
+of what was tried and ruled out.
 
 ---
 
