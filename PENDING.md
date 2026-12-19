@@ -1,4 +1,33 @@
-# >>> RESUME STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) — READ THIS FIRST <<<
+# >>> RESUME STATE 19 Dec 2026 (emp_code auto-suggest; Kajal exit access) — READ THIS FIRST <<<
+
+## Three owner instructions actioned live, all done. Nothing pending from any.
+
+1. **Kajal (VFL1567) given Employee Exit screen access**, same pattern as her existing HR Help bridge
+   (Option A, owner-confirmed). New `app/(supervisor)/employee-exit.tsx` reuses the hr-admin screen's
+   UI but reads through two new scoped RPCs — `exit_screen_list_employees()` and
+   `exit_screen_status_history(p_employee_id)` — because her `supervisor` role isn't covered by
+   `is_management()`, so she can't read `employees`/`employee_status_history` directly without those.
+   `record_employee_status()` was widened to also allow her emp_code. Committed `dcb31e4`. APK build
+   #152 succeeded (triggered by `app/`/`i18n/` changes).
+2. **emp_code auto-allocation on Add Employee.** HR previously worked out the next VFL/CON/BUNG number
+   by hand. New `next_emp_code(p_prefix)` RPC (hr_admin-only, `plpgsql` with an explicit permission
+   guard — first draft wrongly returned a silent wrong answer for unauthorized callers instead of
+   erroring; fixed before applying). Frontend: a prefix chip row on `add-employee.tsx` calls it and
+   fills the still-fully-editable `empCode` field. Verified live: `next_emp_code('VFL')`→`VFL5468`,
+   `('CON')`→`CON25`, `('BUNG')`→`BUNG34`. Committed `2e18c90`. APK build #153 triggered — check it's
+   green before telling the owner this is fully live.
+3. (Previously recorded below) CON24 offboarded; VFL5446 promoted to hr_admin.
+
+Still blocked, not on anything above: **Collections engine Google Sheets sync** — needs
+`GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` secret, which only the owner can add via Supabase Dashboard →
+Project Settings → Edge Functions → Secrets (my `create_edge_function_secret` path is currently
+unusable — Supabase has paused in-session key storage, confirmed via the owner's own screenshot).
+Also still open: **Khwaja (VFL5467) has not yet confirmed he can log in** since the 17 Dec root-cause
+fix below.
+
+---
+
+# >>> RESUME STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) <<<
 
 ## Two owner instructions actioned live, both done. Nothing pending from either.
 
