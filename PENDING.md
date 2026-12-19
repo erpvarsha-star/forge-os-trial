@@ -1,4 +1,130 @@
-# >>> RESUME STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) — READ THIS FIRST <<<
+# >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
+
+> **Merge note, 13 Dec 2026 (updated 19 Dec 2026):** other sessions have repeatedly merged their own
+> "read this first" blocks into the base branch while this one was open — the VFPL Collections module
+> (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), its real root-cause fix
+> (17 Dec), and CON24's offboarding + VFL5446's hr_admin promotion (19 Dec) — all now demoted to
+> PREVIOUS STATE below, content preserved in full (the 15 Dec block is kept only as a record of what
+> was tried and ruled out). Payroll stays on top because it has no blocker and is genuinely overdue
+> (November salary still unpaid); Collections is fully merged/live but blocked purely on Yash creating
+> one Google Cloud secret; the VFL5467/CON24 login issue and the 19 Dec offboarding/promotion are both
+> closed and need no follow-up unless a new report comes in. If Yash says otherwise, reorder.
+
+## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
+
+**Full background, the HR-sheet comparison, column blueprint and every owner decision: `November26.md`.**
+The same decisions are also locked into CLAUDE.md's new "Payroll — auto-clearance system" section —
+read that section first, it's short; November26.md is the long-form backing detail.
+
+**What happened this session:** owner uploaded 3 Nov 2026 salary CSVs (staff/consultant/worker) to
+compare against Supabase app attendance. First comparison pass used the wrong HR-sheet column
+(col[34], a denominator) — caught and corrected to col[28] (actual present days) before anything was
+sent anywhere. **Nothing was paid, nothing was sent to accounts or HR this session** — this was all
+analysis + design. Owner then walked through 4 clarifying Q&As and locked the design (see CLAUDE.md).
+
+**VERIFIED LIVE THIS SESSION (11 Dec 2026, do not re-check, build on these facts):**
+- `pay_run_items` columns today: `id, pay_run_id, employee_id, payroll_record_id, snapshot jsonb, net_pay`.
+  **No `clearance_status` column exists yet** — needs a migration (see step 1).
+- `advance_requests` columns: `id, employee_id, amount, reason, repayment_months, status,
+  approved_by, approved_at, outstanding_balance, created_at, monthly_deduction, approval_chain,
+  current_stage, first_recovery_month`. Use `status='approved'` rows, `monthly_deduction` as the
+  amount to net off this month (not `amount`, which is the original lump sum).
+- **No outbound-email mechanism exists anywhere in this codebase** — grepped all of
+  `supabase/functions/` for resend/sendgrid/smtp/nodemailer: zero hits. `email_tasks` table
+  (`inbox, subject, sender, priority, status, created_at`) is **inbound** triage only, unrelated.
+  "Email HR/accounts" from the owner's Q4 answer is **not yet buildable as literal email** without
+  one new piece of infrastructure — see step 3's two options.
+- Existing pg_cron jobs all follow one exact pattern (24 live jobs checked) — new cron MUST match it:
+  `select net.http_post(url := 'https://odfwtdpvpfzdrznvurru.supabase.co/functions/v1/<fn-name>', headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer <service-role secret — same one every existing job uses, read from Supabase secrets, never typed literally>'), body := '<jsonb>'::jsonb)`
+  — same service-role-style bearer token every job already uses, not a new secret.
+
+**Build task for next session, in order:**
+
+1. **Migration** `supabase/migrations/<timestamp>_payroll_clearance_status.sql`:
+   - `ALTER TABLE pay_run_items ADD COLUMN clearance_status text NOT NULL DEFAULT 'pending' CHECK (clearance_status IN ('clear','held'));`
+   - `ALTER TABLE pay_run_items ADD COLUMN held_reason text;` (null when clear; human-readable reason — "2 days no checkout", "OT 156h unverified" — when held)
+   - Everything else (clear_days, held_days, ot_hours, daily_rate, denominator used) goes in the
+     existing `snapshot jsonb` — no new columns needed for that detail.
+
+2. **Edge function** `supabase/functions/payroll-auto-processor/index.ts` (new):
+   - Input via POST body: `{ "year": 2026, "month": 12 }` (cron always passes the **previous**
+     calendar month — a run firing 3 Jan processes December).
+   - For each row in `employees` where `is_active=true`:
+     a. Query `attendance_records` for that employee, that month, `status IN ('P','L','HL')`.
+     b. Per CLAUDE.md's locked rule: a day is **clear** if `hours_worked > 4`; **held** if
+        `hours_worked <= 4` OR `hours_worked IS NULL`.
+     c. `denominator = days_in_month - count(Fridays in month) - count(H-status rows company-wide for that month)`.
+     d. `clear_pay = (clear_days / denominator) * employees.salary`.
+     e. Deductions: PF 12% of (40% of salary, i.e. Basic) if Basic > ₹15,000; ESI 0.75% of salary if
+        salary < ₹21,000; PT ₹200 flat if salary > ₹10,000 (standard Maharashtra PT slab; confirm
+        slab table against `plant_config` if one exists there — don't hardcode blind if a config
+        row already holds this).
+     f. Advance: sum `monthly_deduction` from `advance_requests` where `status='approved'` and the
+        recovery month matches.
+     g. `net_pay = clear_pay - PF - ESI - PT - advance_deduction`. OT hours/amount computed but
+        **never added to net_pay** — stored in `snapshot` only, always surfaced as a query.
+     h. Insert/update one `pay_run_items` row: `clearance_status='clear'` if held_days=0 and no OT
+        hours that month, else `'held'` with `held_reason` listing what's outstanding (e.g.
+        "3 days unclear checkout; 22h OT unqueried").
+   - One `pay_runs` row per processor run (`population` can distinguish STAFF/WORKER/CONSULTANT or
+     run all three in one pay_run — decide based on how the existing payroll screens already group
+     them; check `app/accounts/` or wherever `pay_runs` is currently displayed before inventing a
+     new grouping).
+   - Must be idempotent — re-running the same `{year,month}` updates existing `pay_run_items` rows
+     rather than duplicating them (upsert on `pay_run_id, employee_id`).
+
+3. **Notification/output — ONE decision still needed, ask the owner this single question next
+   session, nothing else:**
+   - **Option A (zero new infra, recommended default):** write to the existing `notifications` +
+     `push_tokens` tables (already fully built per CLAUDE.md's stack table) so HR/owner/accounts get
+     an in-app + push alert the moment the run completes, linking to a new screen that lists clear
+     vs held employees and lets accounts export/download the clear-pay CSV from inside the app
+     (reuse the existing `expo-print`/CSV export pattern already used elsewhere — find it with
+     `grep -rl "expo-print" app/` before writing a new exporter). **No new secret, no new account,
+     ships fastest.**
+   - **Option B (literal email):** requires the owner to create a Resend (or similar) account and
+     add `RESEND_API_KEY` as a Supabase edge function secret — a genuine one-time owner action, not
+     something any trigger/plugin can do on its own. Only pick this if the owner specifically wants
+     accounts/HR to receive an actual email rather than an in-app alert.
+   - Do not silently default to A without saying so — it's a real tradeoff (email reaches an inbox
+     even if the app isn't open; in-app requires opening Forge OS) but A requires zero setup and
+     matches "Prefer connectors/scripts over manual user steps."
+
+4. **Cron**, once 2 and 3 are built and tested manually once (call the function directly with a
+   past month first, verify `pay_run_items` output before trusting the schedule):
+   ```sql
+   select cron.schedule(
+     'payroll-auto-clearance',
+     '30 3 3 * *',  -- 09:00 IST on the 3rd (IST = UTC+5:30, so 03:30 UTC)
+     $$select net.http_post(
+         url := 'https://odfwtdpvpfzdrznvurru.supabase.co/functions/v1/payroll-auto-processor',
+         headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer <service-role secret — same one every existing job uses, read from Supabase secrets, never typed literally>'),
+         body := jsonb_build_object('year', extract(year from (now() at time zone 'Asia/Kolkata') - interval '1 month'),
+                                     'month', extract(month from (now() at time zone 'Asia/Kolkata') - interval '1 month'))
+     )$$
+   );
+   ```
+   This is the actual mechanism that runs **without Claude, HR, or the owner touching anything** —
+   pg_cron inside Supabase's own Postgres, firing `net.http_post` to the edge function, exactly like
+   the 24 other live jobs (`mark-weekly-offs`, `hr-help-investigate`, etc.) already do today.
+
+5. **Re-run November 2026** through the finished processor (pass `{year:2026, month:11}` manually,
+   not via cron, since it's already overdue) to actually release the now-overdue salary — the
+   figures generated in the analysis session (November26.md §5) are explicitly marked unusable
+   (pre-dates the Q1-Q4 decisions and partly used the wrong HR-sheet column; irrelevant anyway once
+   the processor runs off pure app data).
+
+6. **VFL1441 Jitendrasingh** needs real human investigation regardless of system — HR sheet claimed
+   22 present days + 156.5 OT hours, app shows only 3 present days. Flag this one to HR/owner
+   directly when November is re-run, don't let the auto-processor just silently hold-and-query it
+   like a normal case — the gap is too large to be a simple checkout miss.
+
+**Scratch files from this session** (not committed, in case useful as a starting point, but the
+figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) <<<
 
 ## Two owner instructions actioned live, both done. Nothing pending from either.
 
@@ -18,7 +144,7 @@ triggered or needed.
 
 ---
 
-# >>> RESUME STATE 17 Dec 2026 (VFL5467/CON24 login — REAL fix, finally) — READ THIS FIRST <<<
+# >>> PREVIOUS STATE 17 Dec 2026 (VFL5467/CON24 login — REAL fix, finally) <<<
 
 ## VFL5467 Khwaja Moizuddin + CON24 Shriram Pawar — root cause found and fixed. Nothing pending from this.
 
@@ -50,7 +176,7 @@ this, it's a genuinely new report — don't assume the same root cause a third t
 
 ---
 
-# >>> RESUME STATE 15 Dec 2026 (VFL5467 re-login fix — superseded, see 17 Dec above) <<<
+# >>> PREVIOUS STATE 15 Dec 2026 (VFL5467 re-login fix — superseded, see 17 Dec above) <<<
 
 ## This fix was real but did NOT solve his login. Kept for history only — see 17 Dec block above.
 
@@ -76,7 +202,7 @@ of what was tried and ruled out.
 
 ---
 
-# >>> RESUME STATE 13 Dec 2026 (Collections module merged) — READ THIS FIRST <<<
+# >>> PREVIOUS STATE 13 Dec 2026 (Collections module merged) <<<
 
 ## VFPL Collections Accountability Module — MERGED into `claude/forge-os-backend-setup-7woj4t` (PR #119, squash commit `e5d07a0`, 13 Dec 2026)
 
@@ -142,7 +268,7 @@ formula, `total_overdue`→"ERP Overdue" mapping — all signed off by Yash, 13 
 
 ---
 
-# >>> RESUME STATE 9 Dec 2026 (APK-149) — READ THIS FIRST <<<
+# >>> PREVIOUS STATE 9 Dec 2026 (APK-149) <<<
 
 ## All three features SHIPPED ✅ — APK-149 (commit 6585974, published 12:42 UTC 9 Dec 2026)
 

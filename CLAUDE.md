@@ -225,7 +225,61 @@ cause, because it was never in a table any of those checks looked at.
   login on Khwaja's device (outbound `*.supabase.co` calls are proxy-blocked here) — if he still can't log in
   after this, treat it as a genuinely new report, not a repeat, and don't assume the same root cause again.
 
+## Netlify (owner, 11 Dec 2026, 🔒)
+- **Netlify deploy previews are costing the owner's build-minute credits and must be OFF.** Two
+  sites are wired to this repo's GitHub App integration — `forge-os-review` and
+  `forge-os-dashboard` — and both auto-build a preview on **every push to any open PR**, regardless
+  of who pushed. This is Netlify's own GitHub integration firing, not something Claude calls.
+- **Claude has no tool that can stop this.** The available Netlify MCP tools
+  (`netlify-project-services-reader/updater`) cover project name/env-vars/forms/visitor-access only
+  — no "stop builds" or "unlink repository" operation exists in them. **This is a netlify.com
+  action only the owner can take**: Site settings → Build & deploy → either "Stop builds" (pauses,
+  resumable) or unlink the GitHub repo entirely (permanent) — **on both sites**, since disabling
+  only one still leaves the other firing (this is exactly what happened 11 Dec 2026 — owner had
+  disabled it once but deploy previews still fired on PR #109).
+- Until the owner confirms both sites are stopped on Netlify's side, assume every PR push will
+  still trigger two Netlify preview-deploy comments — this is expected noise, not a bug to chase
+  from the Claude side, and not something to "fix" by avoiding pushes (that breaks the
+  commit+push-every-step rule above).
+
 ## Owner tabs & navigation
 - Owner has **no KPI tab** (redundant with `dashboard/index.html`) and **no Forms tab** (no approval above him).
 - Any new screen in a role group with a `_layout.tsx` Tabs list **must get an explicit `<Tabs.Screen>` entry**
   (real tab, or `href: null` if it's More-only) — otherwise it silently leaks into the tab bar.
+
+## Payroll — auto-clearance system (owner decisions, 11 Dec 2026, all 🔒) — full detail in November26.md
+**Problem that triggered this:** the payroll flow blocked ALL employees' pay if even one had a
+discrepancy — as of 11 Dec 2026, November salary was unpaid for everyone. Fixed by moving to
+per-employee clearance instead of an all-or-nothing gate.
+- **No HR sheet, starting December 2026** — HR's manual sheet was a one-time bootstrap to compare
+  against (see November26.md), never a recurring input. **The app (`attendance_records` +
+  `employees` + `advance_requests`) is the sole source of truth going forward.** Never build a flow
+  that waits for an HR upload again.
+- **Clear day** (payable) = check-in + checkout with `hours_worked > 4h`. **Hold** (needs HR to
+  clarify, pay later as full or half day) = `hours_worked ≤ 4h` OR no checkout at all
+  (`hours_worked IS NULL`). This is a **payroll-specific** rule — it does not change the existing
+  "no checkout = normal full day" hours-mapping/visibility convention elsewhere in this file.
+- **Pay the clear portion now, hold the disputed portion, never hold the whole person's salary**
+  for one or two bad days — the owner's explicit complaint was clean 24-of-26 days being blocked by
+  2 bad days.
+- **OT is always held**, never auto-paid — raised as a query to HR every time, but never blocks the
+  base/clear-days payment from going out.
+- **If app shows MORE present days than HR's one-time Nov sheet showed:** pay the lower (HR) figure,
+  do not auto top-up, do not hold for arrears. (Moot from December — no HR sheet to compare against.)
+- **Workers get the exact same clearance logic as staff** — no separate "trust manual sheet" carve-out.
+- **Daily-rate denominator** = `calendar_days_in_month − Fridays_in_month − public_holidays_in_month`,
+  computed live from the data every run, never hardcoded and never asked of a human.
+- **Fully automatic, 3rd of every month, 09:00 IST, via pg_cron → `net.http_post`** — the exact
+  mechanism every other scheduled job in this app already uses (`mark-weekly-offs`,
+  `hr-help-investigate`, etc. — 24 live jobs, same pattern). No one presses a button for clear days
+  to be calculated. **Verified 11 Dec 2026: no outbound-email capability exists anywhere in this
+  codebase** (checked — zero Resend/SendGrid/SMTP calls in `supabase/functions/`); delivering the
+  result to HR/accounts/owner is either (a) the existing `notifications`+`push_tokens` tables
+  (already built, zero new secrets) or (b) a new Resend account + secret (genuine one-time owner
+  action — a trigger can't create that account itself). Pick one before building — see PENDING.md
+  step 3. Neither the edge function, the migration, nor the cron job has been written yet as of
+  11 Dec 2026 — this is all design, not code.
+- **HR sheet column mapping is locked forever** (format never changes) — full blueprint in
+  November26.md §2. The one bug this session found and must never repeat: col[34] "Worked Days" is
+  a **denominator** (Present+WO+PH), not a day count — **col[28] "Present Days" is the real figure**,
+  whenever a historical HR sheet ever needs re-reading.
