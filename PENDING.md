@@ -1,14 +1,14 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026 (updated 17 Dec 2026):** other sessions have repeatedly merged their own
+> **Merge note, 13 Dec 2026 (updated 19 Dec 2026):** other sessions have repeatedly merged their own
 > "read this first" blocks into the base branch while this one was open — the VFPL Collections module
-> (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), and its real root-cause fix
-> (17 Dec) — all now demoted to PREVIOUS STATE below, content preserved in full (the 15 Dec block is
-> kept only as a record of what was tried and ruled out; the 17 Dec block is the one that actually
-> fixed it). Payroll stays on top because it has no blocker and is genuinely overdue (November salary
-> still unpaid); Collections is fully merged/live but blocked purely on Yash creating one Google Cloud
-> secret; the VFL5467/CON24 login issue is closed and needs no follow-up unless a new report comes in.
-> If Yash says otherwise, reorder.
+> (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), its real root-cause fix
+> (17 Dec), and CON24's offboarding + VFL5446's hr_admin promotion (19 Dec) — all now demoted to
+> PREVIOUS STATE below, content preserved in full (the 15 Dec block is kept only as a record of what
+> was tried and ruled out). Payroll stays on top because it has no blocker and is genuinely overdue
+> (November salary still unpaid); Collections is fully merged/live but blocked purely on Yash creating
+> one Google Cloud secret; the VFL5467/CON24 login issue and the 19 Dec offboarding/promotion are both
+> closed and need no follow-up unless a new report comes in. If Yash says otherwise, reorder.
 
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
@@ -121,6 +121,26 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) <<<
+
+## Two owner instructions actioned live, both done. Nothing pending from either.
+
+1. **CON24 Shriram Pawar — left the job.** Offboarded with the same 4-step pattern used for VFL1557:
+   `employee_status_history` row (`status='left'`), `is_active=false`, auth password rotated to an unknown
+   value, `auth.refresh_tokens`/`auth.sessions` revoked. His 17 Dec login fix (see block below) was never
+   confirmed working before he left — closed by departure, not by a confirmed login. No further action needed
+   on his account; CLAUDE.md's "Employee data" section updated.
+2. **VFL5446 Mayuri Sardar Rathod — promoted to `hr_admin`**, same access as Pallavi (VFL5440), explicitly
+   including the HR Help chatbot — owner instruction. One field change (`employees.role = 'hr_admin'`) covers
+   both: the whole `(hr-admin)` route group, chatbot included, is gated by `RoleGate allow={['hr_admin']}`,
+   not a hardcoded emp_code list — verified live in `app/(hr-admin)/_layout.tsx` before making the change.
+   `get_advisors(security)` showed no new findings beyond the existing baseline.
+
+Both changes are DB-only (no `app/`/`components/`/`hooks/`/`i18n/`/`types/` files touched) — no APK build
+triggered or needed.
 
 ---
 
