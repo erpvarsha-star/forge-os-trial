@@ -29,6 +29,7 @@ export default function SupervisorLayout() {
         <Tabs.Screen name="team-tasks" options={{ href: null }} />
         <Tabs.Screen name="notifications" options={{ href: null }} />
         <Tabs.Screen name="hr-help" options={{ href: null }} />
+        <Tabs.Screen name="employee-exit" options={{ href: null }} />
       </Tabs>
     </RoleGate>
   )
