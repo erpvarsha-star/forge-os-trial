@@ -591,6 +591,7 @@
     "addEmployeeHint": "Onboard a new active employee. They get a working login immediately — starting PIN is their emp_code's digits, padded to 6.",
     "empCodeLabel": "Employee Code",
     "empCodePlaceholder": "e.g. VFL5470",
+    "empCodePrefixHint": "Tap a prefix to auto-fill the next code",
     "categoryStaff": "Staff",
     "categoryWorker": "Worker",
     "categoryConsultant": "Consultant",

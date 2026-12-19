@@ -14,6 +14,7 @@ import { SalaryBreakupFields, emptyBreakup, breakupIsValid, breakupToPayload, Sa
 type Category = 'staff' | 'worker' | 'consultant'
 type OnboardableRole = 'member' | 'supervisor' | 'manager' | 'security_guard'
 type Gender = 'male' | 'female'
+type EmpCodePrefix = 'VFL' | 'CON' | 'BUNG'
 
 function ChipRow<T extends string>({
   options,
@@ -62,6 +63,17 @@ export default function AddEmployeeScreen() {
 
   if (!employee) return <LoadingScreen />
 
+  const handlePrefixPick = async (prefix: EmpCodePrefix) => {
+    const { data, error } = await supabase.rpc('next_emp_code', { p_prefix: prefix })
+
+    if (error) {
+      Alert.alert(t('common.error'), t('common.somethingWentWrong'))
+      return
+    }
+
+    setEmpCode(data)
+  }
+
   const canSubmit = !!(empCode.trim() && name.trim() && department.trim() && breakupIsValid(breakup))
 
   const handleSubmit = async () => {
@@ -107,6 +119,20 @@ export default function AddEmployeeScreen() {
         <Text className="text-sm text-ink-500 mb-5">{t('hrAdmin.addEmployeeHint')}</Text>
 
         <Card className="gap-4 mb-4">
+          <View>
+            <Text className="text-sm font-semibold text-ink-700 mb-1.5">
+              {t('hrAdmin.empCodePrefixHint')}
+            </Text>
+            <ChipRow<EmpCodePrefix | ''>
+              value={''}
+              onChange={v => handlePrefixPick(v as EmpCodePrefix)}
+              options={[
+                { key: 'VFL', label: 'VFL' },
+                { key: 'CON', label: 'CON' },
+                { key: 'BUNG', label: 'BUNG' },
+              ]}
+            />
+          </View>
           <Input
             label={t('hrAdmin.empCodeLabel')}
             value={empCode}

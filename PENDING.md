@@ -1,14 +1,47 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026 (updated 19 Dec 2026):** other sessions have repeatedly merged their own
-> "read this first" blocks into the base branch while this one was open — the VFPL Collections module
-> (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), its real root-cause fix
-> (17 Dec), and CON24's offboarding + VFL5446's hr_admin promotion (19 Dec) — all now demoted to
-> PREVIOUS STATE below, content preserved in full (the 15 Dec block is kept only as a record of what
-> was tried and ruled out). Payroll stays on top because it has no blocker and is genuinely overdue
-> (November salary still unpaid); Collections is fully merged/live but blocked purely on Yash creating
-> one Google Cloud secret; the VFL5467/CON24 login issue and the 19 Dec offboarding/promotion are both
-> closed and need no follow-up unless a new report comes in. If Yash says otherwise, reorder.
+> **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice):** other sessions have repeatedly merged their
+> own "read this first" blocks into the base branch while this one was open — the VFPL Collections
+> module (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), its real root-cause fix
+> (17 Dec — missing `auth.identities`), CON24's offboarding + VFL5446's hr_admin promotion (19 Dec),
+> emp_code auto-suggest + Kajal's Employee Exit access (19 Dec), and a **second, distinct VFL5467 login
+> bug found and fixed live the same day** (NULL token columns breaking GoTrue's own user-lookup query —
+> see bottom of this block) — all now demoted to PREVIOUS STATE below, content preserved in full (the
+> 15 Dec block is kept only as a record of what was tried and ruled out). Payroll stays on top because
+> it has no blocker and is genuinely overdue (November salary still unpaid); everything else below is
+> closed and needs no follow-up unless a new report comes in. If Yash says otherwise, reorder.
+
+## VFL5467 Khwaja Moizuddin — SECOND login bug found and fixed live, 19 Dec 2026 (same day as above)
+
+He reported "still same error" even after the 17 Dec `auth.identities` fix and a fresh APK install.
+Per that fix's own caveat ("if he still can't log in after this, treat it as a genuinely new report"),
+re-investigated from scratch instead of assuming the same cause — this time escalating to live Supabase
+Auth logs (`mcp__Supabase__query_logs`, `source='auth_logs'`), which is what actually found it.
+
+**Real cause (distinct from 17 Dec's):** every password-grant login for VFL5467 was failing server-side
+with a 500 — GoTrue's own user-lookup query crashed: `"error finding user: sql: Scan error on column
+index 3, name \"confirmation_token\": converting NULL to string is unsupported"`. Confirmed account-
+specific (not an outage) — other employees logged in fine at the same minute. Four `auth.users` columns
+(`confirmation_token`, `recovery_token`, `email_change_token_new`, `email_change`) were `NULL` instead
+of `''` — every working account has these as empty string, never NULL. **The PIN (`005467`, confirmed
+correct and unchanged throughout) was never the problem.**
+
+**Fixed live via SQL** (DB-only, no migration file yet — see note below): set all four columns to `''`
+for VFL5467; verified immediately after that none are NULL anymore. **CON24 has the exact same defect**
+(same root cause — both were provisioned via manual one-off `insert into auth.users` scripts bypassing
+`approve_salary_change_request()`, per the 17 Dec writeup) but needs no fix — he's offboarded, password
+already rotated to unknown, login intentionally dead.
+
+**Still to do next session:**
+1. Ask Yash to confirm Khwaja can now actually log in (`VFL5467` / `005467`) — not yet confirmed on his
+   device as of this writing.
+2. Write this fix up as a proper migration/patch script (e.g.
+   `scripts/PATCH_147_null_auth_tokens_fix_19Dec2026.sql`) for auditability — it was applied directly
+   via SQL this session, not yet captured as a script.
+3. Update CLAUDE.md's "VFL5467/CON24 login saga" section with this second root cause — not yet done.
+4. Consider a one-off system-wide audit query (already run once, found only VFL5467+CON24) as a standing
+   check for any *future* manually-provisioned employee, since this and the 17 Dec bug share the same
+   root cause (manual `auth.users` inserts) and a third symptom of it could exist elsewhere.
 
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
@@ -121,6 +154,36 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 19 Dec 2026 (emp_code auto-suggest; Kajal exit access) <<<
+
+## Three owner instructions actioned live, all done. Nothing pending from any.
+
+1. **Kajal (VFL1567) given Employee Exit screen access**, same pattern as her existing HR Help bridge
+   (Option A, owner-confirmed). New `app/(supervisor)/employee-exit.tsx` reuses the hr-admin screen's
+   UI but reads through two new scoped RPCs — `exit_screen_list_employees()` and
+   `exit_screen_status_history(p_employee_id)` — because her `supervisor` role isn't covered by
+   `is_management()`, so she can't read `employees`/`employee_status_history` directly without those.
+   `record_employee_status()` was widened to also allow her emp_code. Committed `dcb31e4`. APK build
+   #152 succeeded (triggered by `app/`/`i18n/` changes).
+2. **emp_code auto-allocation on Add Employee.** HR previously worked out the next VFL/CON/BUNG number
+   by hand. New `next_emp_code(p_prefix)` RPC (hr_admin-only, `plpgsql` with an explicit permission
+   guard — first draft wrongly returned a silent wrong answer for unauthorized callers instead of
+   erroring; fixed before applying). Frontend: a prefix chip row on `add-employee.tsx` calls it and
+   fills the still-fully-editable `empCode` field. Verified live: `next_emp_code('VFL')`→`VFL5468`,
+   `('CON')`→`CON25`, `('BUNG')`→`BUNG34`. Committed `2e18c90`. APK build #153 triggered — check it's
+   green before telling the owner this is fully live.
+3. (Previously recorded below) CON24 offboarded; VFL5446 promoted to hr_admin.
+
+Still blocked, not on anything above: **Collections engine Google Sheets sync** — needs
+`GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` secret, which only the owner can add via Supabase Dashboard →
+Project Settings → Edge Functions → Secrets (my `create_edge_function_secret` path is currently
+unusable — Supabase has paused in-session key storage, confirmed via the owner's own screenshot).
+Also still open (as of this block's own writing — see the 19 Dec second-bug fix at the TOP of this
+file, under Payroll, for the current state): Khwaja (VFL5467) had not yet confirmed he could log in
+since the 17 Dec root-cause fix below.
 
 ---
 

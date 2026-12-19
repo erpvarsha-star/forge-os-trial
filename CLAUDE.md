@@ -146,6 +146,17 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
   PIN," with `last_sign_in_at` staying null as the only tell. Always provision new-hire login through
   `approve_salary_change_request()` (gets this right already) — never a one-off hand-written `auth.users` insert.
   `reset_employee_pin()` now self-heals a missing `auth.identities` row on every call, as a safety net.
+- **Kajal (VFL1567) has a one-off Employee Exit bridge** (19 Dec 2026, mirrors her pre-existing HR Help
+  bridge in `(supervisor)/more.tsx`) via `app/(supervisor)/employee-exit.tsx`. She is `supervisor`,
+  which `is_management()` does NOT cover, so this screen reads through two scoped RPCs —
+  `exit_screen_list_employees()`, `exit_screen_status_history(p_employee_id)` — rather than the raw
+  `employees`/`employee_status_history` tables; don't "simplify" it back to raw table reads, it will
+  break for her under RLS. `record_employee_status()` is widened to also accept her emp_code.
+- **`next_emp_code(p_prefix)`** (19 Dec 2026) auto-suggests the next VFL/CON/BUNG employee number on
+  Add Employee — hr_admin-only, `plpgsql` with an explicit `raise exception` guard at the top (a first
+  draft embedded the role check inside the aggregate's WHERE clause instead, which silently returned a
+  wrong-but-plausible code for an unauthorized caller rather than erroring — do not reintroduce that
+  pattern). The `empCode` field stays fully editable; this only pre-fills it.
 
 ## App build
 - Yash only installs the **latest** APK — `apk-N` must always download/install cleanly.
