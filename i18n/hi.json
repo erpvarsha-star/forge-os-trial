@@ -591,6 +591,7 @@
     "addEmployeeHint": "एक नया सक्रिय कर्मचारी जोड़ें। उन्हें तुरंत लॉगिन मिल जाएगा — प्रारंभिक PIN उनके emp_code के अंक हैं, 6 अंकों तक पैड किए गए।",
     "empCodeLabel": "कर्मचारी कोड",
     "empCodePlaceholder": "उदा. VFL5470",
+    "empCodePrefixHint": "अगला कोड अपने आप भरने के लिए प्रीफ़िक्स पर टैप करें",
     "categoryStaff": "स्टाफ",
     "categoryWorker": "वर्कर",
     "categoryConsultant": "कंसल्टेंट",
