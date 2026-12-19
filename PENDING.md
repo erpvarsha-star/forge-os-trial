@@ -1,3 +1,23 @@
+# >>> RESUME STATE 19 Dec 2026 (CON24 offboarded; VFL5446 promoted to hr_admin) — READ THIS FIRST <<<
+
+## Two owner instructions actioned live, both done. Nothing pending from either.
+
+1. **CON24 Shriram Pawar — left the job.** Offboarded with the same 4-step pattern used for VFL1557:
+   `employee_status_history` row (`status='left'`), `is_active=false`, auth password rotated to an unknown
+   value, `auth.refresh_tokens`/`auth.sessions` revoked. His 17 Dec login fix (see block below) was never
+   confirmed working before he left — closed by departure, not by a confirmed login. No further action needed
+   on his account; CLAUDE.md's "Employee data" section updated.
+2. **VFL5446 Mayuri Sardar Rathod — promoted to `hr_admin`**, same access as Pallavi (VFL5440), explicitly
+   including the HR Help chatbot — owner instruction. One field change (`employees.role = 'hr_admin'`) covers
+   both: the whole `(hr-admin)` route group, chatbot included, is gated by `RoleGate allow={['hr_admin']}`,
+   not a hardcoded emp_code list — verified live in `app/(hr-admin)/_layout.tsx` before making the change.
+   `get_advisors(security)` showed no new findings beyond the existing baseline.
+
+Both changes are DB-only (no `app/`/`components/`/`hooks/`/`i18n/`/`types/` files touched) — no APK build
+triggered or needed.
+
+---
+
 # >>> RESUME STATE 17 Dec 2026 (VFL5467/CON24 login — REAL fix, finally) — READ THIS FIRST <<<
 
 ## VFL5467 Khwaja Moizuddin + CON24 Shriram Pawar — root cause found and fixed. Nothing pending from this.

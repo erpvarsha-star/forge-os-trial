@@ -184,16 +184,22 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
   VFL1001 / VFL1557 / VFL4072 / VFL4043).
 
 ## Employee data — key facts (verify live, never recite)
-- Named roles: VFL1001 Yash Munot (owner), VFL1386 Fazal Ilahi Khan (plant_head), VFL5440 Pallavi Khade (hr_admin).
+- Named roles: VFL1001 Yash Munot (owner), VFL1386 Fazal Ilahi Khan (plant_head), VFL5440 Pallavi Khade (hr_admin),
+  **VFL5446 Mayuri Sardar Rathod (hr_admin, promoted 19 Dec 2026** — owner instruction, "same rights and
+  features as Pallavi, including the HR Help chatbot"; `role='hr_admin'` alone covers both, since the whole
+  `(hr-admin)` route group — chatbot included — is gated by `RoleGate allow={['hr_admin']}`, not a hardcoded
+  emp_code list).
 - Never guess phones — leave NULL when not given.
 - VFL1527 phone deliberately NULL (shares the company security number with VFL1520).
 - VFL5463 = legitimate **rejoin** of VFL5337 (Manoj Wagh) — approve normally, not a duplicate.
 - `ctc_annual` is **auto-derived = 12 × monthly total**; never typed by HR.
 - VFL5467 Khwaja Moizuddin added 6 Dec 2026 (Quality, Executive); `employees.designation` + `employees.date_of_joining` columns added. Phone `+919607757767` added 15 Dec 2026 (given by Yash, not guessed). **Login root-caused and fixed 17 Dec 2026** — see "VFL5467/CON24 login saga" below; do not re-open as a new bug if it was reported again before 17 Dec.
-- CON24 Shriram Pawar — PATCH_67/69/73 (Sep/Oct 2026) corrected his PIN *formula* only; they did **not** fix his
-  login. His actual login bug (missing `auth.identities`) wasn't found/fixed until **17 Dec 2026** alongside
-  VFL5467 — see below. He may not have successfully logged in before that date; don't assume those earlier
-  patches mean his access has ever worked.
+- **CON24 Shriram Pawar — LEFT THE JOB, offboarded 19 Dec 2026** (owner instruction). `employee_status_history`
+  row added (`status='left'`), `is_active=false`, auth password rotated to an unknown value, `auth.identities`
+  refresh tokens/sessions revoked — same 4-step pattern as VFL1557. His login bug (missing `auth.identities`)
+  was fixed 17 Dec alongside VFL5467, but **he never got to confirm it worked** before leaving — treat his case
+  as closed by departure, not by a confirmed-working login. PATCH_67/69/73 (Sep/Oct 2026) only ever corrected
+  his PIN *formula*, never his actual login.
 
 ## VFL5467/CON24 login saga — root cause, finally (17 Dec 2026)
 **Why this took 6 sessions:** every earlier session correctly verified `employees`/`auth.users` state (is_active,
