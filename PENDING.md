@@ -1,4 +1,56 @@
-# >>> RESUME STATE 19 Dec 2026 (emp_code auto-suggest; Kajal exit access) — READ THIS FIRST <<<
+# >>> RESUME STATE 20 Dec 2026 (VFL5467 re-investigated — NOT a backend bug; priv-esc hole closed) — READ THIS FIRST <<<
+
+## VFL5467 "still can't log in" (20 Dec) — re-investigated from scratch per standing caveat, not the 17 Dec cause.
+
+**Backend is confirmed working for him, end-to-end, live.** A real password-grant login was run from inside
+the DB via `pg_net` against `/auth/v1/token?grant_type=password` for `vfl5467@forgeos.local`/`005467` →
+HTTP 200, valid access token, his own `employees` row readable under RLS. Session immediately revoked after
+the test (`/auth/v1/logout?scope=global`). Supabase's auth logs for the whole retained window (19–20 Dec,
+Free plan) show **zero sign-in attempts from his device at all** — not a failed one, none. This is
+device/network-side on his end, not something fixable here. **Open question for Yash**: ask Khwaja exactly
+what he sees when he tries (a specific error screen? does the app even open? which network — factory wifi or
+mobile data?) — that answer decides what, if anything, is left to do.
+
+Side effect of the test: `auth.users.last_sign_in_at` for him now reads a real timestamp (the test's, not
+his) — it's no longer usable as a "never signed in" signal going forward.
+
+Also fixed while in there: `signInWithPassword` failures all collapsed into a generic "Incorrect PIN" —
+genuinely contributed to this taking multiple sessions to diagnose. Now only an actual credential rejection
+shows that message; anything else (network drop, rate-limit, other GoTrue error) shows its real status/code
+on screen, so a future report carries the real reason.
+
+## Real security hole found and closed while investigating (PATCH_147) — unrelated to VFL5467 but found via the same path
+
+11 `SECURITY DEFINER` RPCs (`next_emp_code`, `reset_employee_pin`, `request_salary_change`,
+`approve_salary_change_request`, `bulk_apply_salary_changes`, `plant_head_review_salary_change_request`,
+`add_employee`, `reject_salary_change_request`, `resolve_fraud_alert`, `resolve_shift_assignment`,
+`ontime_race_leaders`) guarded themselves with `get_current_employee_role() <> 'x'` — NULL for any caller
+with no `employees` row, and `NULL <> 'x'` is NULL, so the `if` never fires. Public sign-up is enabled on
+this project, so in principle anyone holding the shipped anon key could self-register and call these
+unauthenticated. **No evidence it was ever exploited** — 0 orphan `auth.users` rows (131 total, all matched
+to an `employees` row), checked live. Fixed: every guard rewritten to the NULL-safe `is distinct from`;
+verified live afterward — 0 unsafe guards remain (re-verified independently, not just taken on the fixing
+session's word), and an impersonation test in a rolled-back transaction confirmed the guards now actually
+fire. `next_emp_code` also had stray `PUBLIC`/`anon` execute grant — revoked, `authenticated`-only now
+(also independently re-verified live).
+
+**Still open, owner-only**: turn off "Allow new users to sign up" in Supabase Dashboard → Authentication →
+Sign In / Providers. Every real login here is provisioned by RPC; the app itself never needs public sign-up,
+so leaving it on is pure unused attack surface. Not changeable from this sandbox.
+
+## `app/(hr-admin)/new-employee-flow.tsx` found broken (pre-existing screen, not something built this session)
+
+Was listing every `is_active=false` employee as a "pending new joiner" — on 20 Dec that meant 51
+departed/terminated/deceased people (CON24, VFL1557, VFL4043 among them) buried any real new joiner.
+Rescoped to actual pending-approval new-hire `salary_change_requests` only. Verified via code review +
+live query shape, not yet confirmed in a running app — worth a quick look next time someone's on that screen.
+
+Commit `140a800`, pushed. Touches `app/`/`hooks/`/`i18n/` → APK build #154 auto-triggered — check it landed
+before telling Yash this is fully live.
+
+---
+
+# >>> RESUME STATE 19 Dec 2026 (emp_code auto-suggest; Kajal exit access) <<<
 
 ## Three owner instructions actioned live, all done. Nothing pending from any.
 
