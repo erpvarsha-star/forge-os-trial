@@ -1,3 +1,9 @@
+-- !!! DO NOT COPY THIS SCRIPT TO PROVISION OR RESET A LOGIN (warning added 20 Dec 2026) !!!
+-- Superseded by reset_employee_pin(): this hand-run version has no CON-prefix PIN formula and no auth.identities self-heal; it broke CON24's PIN once (30 Sep 2026).
+-- New hires: Add Employee screen -> plant head -> owner approval (approve_salary_change_request()),
+-- the ONLY path that writes auth.users AND auth.identities correctly. Forgotten PIN: HR's
+-- More -> Missing Data -> Reset PIN (reset_employee_pin()). See CLAUDE.md "Live code invariants".
+--
 -- ============================================================================
 -- HR utility — reset one employee back to their starting PIN
 --

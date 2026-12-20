@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { Employee } from '@/types'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -166,7 +167,22 @@ export function useAuth() {
 
     const { error } = await supabase.auth.signInWithPassword({ email: resolved.email, password: pin })
     if (error) {
-      return { error: { message: 'BAD_PIN' } as { message: string } }
+      // Only a genuine credential rejection may be reported as "Incorrect PIN".
+      // Every failure used to collapse into BAD_PIN, so a network drop, a
+      // rate-limit or any other GoTrue error looked exactly like a wrong PIN —
+      // VFL5467's login took 4 sessions to diagnose partly because of this
+      // (20 Dec 2026). Anything else now shows its real status/code on screen
+      // so the next report is self-diagnosing.
+      const code = error.code
+      const detail = `${error.status ?? 'no-status'} ${code ?? error.name}`
+      console.warn('signInWithPassword failed', detail, error.message)
+      if (code === 'invalid_credentials' || (error.status === 400 && /invalid login credentials/i.test(error.message))) {
+        return { error: { message: 'BAD_PIN', detail } as { message: string; detail?: string } }
+      }
+      if (isAuthRetryableFetchError(error) || !error.status) {
+        return { error: { message: 'CONNECTION_ERROR', detail } as { message: string; detail?: string } }
+      }
+      return { error: { message: 'AUTH_ERROR', detail } as { message: string; detail?: string } }
     }
     return { error: null }
   }

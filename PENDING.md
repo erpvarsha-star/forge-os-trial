@@ -1,15 +1,17 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice):** other sessions have repeatedly merged their
-> own "read this first" blocks into the base branch while this one was open — the VFPL Collections
-> module (13 Dec), a VFL5467 re-login fix that turned out not to work (15 Dec), its real root-cause fix
-> (17 Dec — missing `auth.identities`), CON24's offboarding + VFL5446's hr_admin promotion (19 Dec),
-> emp_code auto-suggest + Kajal's Employee Exit access (19 Dec), and a **second, distinct VFL5467 login
-> bug found and fixed live the same day** (NULL token columns breaking GoTrue's own user-lookup query —
-> see bottom of this block) — all now demoted to PREVIOUS STATE below, content preserved in full (the
-> 15 Dec block is kept only as a record of what was tried and ruled out). Payroll stays on top because
-> it has no blocker and is genuinely overdue (November salary still unpaid); everything else below is
-> closed and needs no follow-up unless a new report comes in. If Yash says otherwise, reorder.
+> **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice; updated again 20 Dec 2026):** other sessions
+> have repeatedly merged their own "read this first" blocks into the base branch while this one was
+> open — the VFPL Collections module (13 Dec), a VFL5467 re-login fix that turned out not to work
+> (15 Dec), its real root-cause fix (17 Dec — missing `auth.identities`), CON24's offboarding +
+> VFL5446's hr_admin promotion (19 Dec), emp_code auto-suggest + Kajal's Employee Exit access (19 Dec),
+> a second, distinct VFL5467 login bug found and fixed live that same day (NULL token columns breaking
+> GoTrue's own user-lookup query — see below), and a **20 Dec re-investigation that confirmed the
+> backend now works end-to-end for him and closed an unrelated privilege-escalation hole (PATCH_147)**
+> — all now demoted to PREVIOUS STATE below, content preserved in full (the 15 Dec block is kept only
+> as a record of what was tried and ruled out). Payroll stays on top because it has no blocker and is
+> genuinely overdue (November salary still unpaid); everything else below is closed and needs no
+> follow-up unless a new report comes in. If Yash says otherwise, reorder.
 
 ## VFL5467 Khwaja Moizuddin — SECOND login bug found and fixed live, 19 Dec 2026 (same day as above)
 
@@ -32,16 +34,21 @@ for VFL5467; verified immediately after that none are NULL anymore. **CON24 has 
 `approve_salary_change_request()`, per the 17 Dec writeup) but needs no fix — he's offboarded, password
 already rotated to unknown, login intentionally dead.
 
-**Still to do next session:**
-1. Ask Yash to confirm Khwaja can now actually log in (`VFL5467` / `005467`) — not yet confirmed on his
-   device as of this writing.
+**Status as of the 20 Dec re-investigation below: superseded, not purely open anymore.** A later session
+ran a real end-to-end password-grant login for VFL5467 (`pg_net` → `/auth/v1/token`) and got HTTP 200 —
+confirming the backend (both this fix and the 17 Dec one) does actually work now. But Supabase's auth
+logs show **zero login attempts ever arrived from his device** — so whatever he's still seeing is
+device/network-side, not backend. CLAUDE.md's saga section has now been updated with this fix (done in
+this merge). Still genuinely open:
+1. Ask Khwaja exactly what he sees when he tries to log in now (specific error? does the app even open?
+   which network?) — his answer decides what's left, not more backend digging.
 2. Write this fix up as a proper migration/patch script (e.g.
-   `scripts/PATCH_147_null_auth_tokens_fix_19Dec2026.sql`) for auditability — it was applied directly
-   via SQL this session, not yet captured as a script.
-3. Update CLAUDE.md's "VFL5467/CON24 login saga" section with this second root cause — not yet done.
-4. Consider a one-off system-wide audit query (already run once, found only VFL5467+CON24) as a standing
-   check for any *future* manually-provisioned employee, since this and the 17 Dec bug share the same
-   root cause (manual `auth.users` inserts) and a third symptom of it could exist elsewhere.
+   `scripts/PATCH_148_null_auth_tokens_fix_19Dec2026.sql` — `PATCH_147` was taken by the 20 Dec
+   privilege-escalation fix below) for auditability — it was applied directly via SQL, never scripted.
+3. The 20 Dec session's own audit (0 orphan `auth.users` rows, 131/131 matched) covers a different
+   question (unauthenticated RPC calls) than this bug (NULL token columns) — a dedicated audit for
+   *this* specific NULL-column pattern across all employees was run once already (found only
+   VFL5467+CON24) but is worth re-running if a third manually-provisioned-employee symptom ever shows up.
 
 ## Next session starts here — November 2026 payroll is still UNPAID. Build the auto-processor.
 
@@ -154,6 +161,58 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 20 Dec 2026 (VFL5467 re-investigated — NOT a backend bug; priv-esc hole closed) <<<
+
+## VFL5467 "still can't log in" (20 Dec) — re-investigated from scratch per standing caveat, not the 17 Dec cause.
+
+**Backend is confirmed working for him, end-to-end, live.** A real password-grant login was run from inside
+the DB via `pg_net` against `/auth/v1/token?grant_type=password` for `vfl5467@forgeos.local`/`005467` →
+HTTP 200, valid access token, his own `employees` row readable under RLS. Session immediately revoked after
+the test (`/auth/v1/logout?scope=global`). Supabase's auth logs for the whole retained window (19–20 Dec,
+Free plan) show **zero sign-in attempts from his device at all** — not a failed one, none. This is
+device/network-side on his end, not something fixable here. **Open question for Yash**: ask Khwaja exactly
+what he sees when he tries (a specific error screen? does the app even open? which network — factory wifi or
+mobile data?) — that answer decides what, if anything, is left to do.
+
+Side effect of the test: `auth.users.last_sign_in_at` for him now reads a real timestamp (the test's, not
+his) — it's no longer usable as a "never signed in" signal going forward.
+
+Also fixed while in there: `signInWithPassword` failures all collapsed into a generic "Incorrect PIN" —
+genuinely contributed to this taking multiple sessions to diagnose. Now only an actual credential rejection
+shows that message; anything else (network drop, rate-limit, other GoTrue error) shows its real status/code
+on screen, so a future report carries the real reason.
+
+## Real security hole found and closed while investigating (PATCH_147) — unrelated to VFL5467 but found via the same path
+
+11 `SECURITY DEFINER` RPCs (`next_emp_code`, `reset_employee_pin`, `request_salary_change`,
+`approve_salary_change_request`, `bulk_apply_salary_changes`, `plant_head_review_salary_change_request`,
+`add_employee`, `reject_salary_change_request`, `resolve_fraud_alert`, `resolve_shift_assignment`,
+`ontime_race_leaders`) guarded themselves with `get_current_employee_role() <> 'x'` — NULL for any caller
+with no `employees` row, and `NULL <> 'x'` is NULL, so the `if` never fires. Public sign-up is enabled on
+this project, so in principle anyone holding the shipped anon key could self-register and call these
+unauthenticated. **No evidence it was ever exploited** — 0 orphan `auth.users` rows (131 total, all matched
+to an `employees` row), checked live. Fixed: every guard rewritten to the NULL-safe `is distinct from`;
+verified live afterward — 0 unsafe guards remain (re-verified independently, not just taken on the fixing
+session's word), and an impersonation test in a rolled-back transaction confirmed the guards now actually
+fire. `next_emp_code` also had stray `PUBLIC`/`anon` execute grant — revoked, `authenticated`-only now
+(also independently re-verified live).
+
+**Still open, owner-only**: turn off "Allow new users to sign up" in Supabase Dashboard → Authentication →
+Sign In / Providers. Every real login here is provisioned by RPC; the app itself never needs public sign-up,
+so leaving it on is pure unused attack surface. Not changeable from this sandbox.
+
+## `app/(hr-admin)/new-employee-flow.tsx` found broken (pre-existing screen, not something built this session)
+
+Was listing every `is_active=false` employee as a "pending new joiner" — on 20 Dec that meant 51
+departed/terminated/deceased people (CON24, VFL1557, VFL4043 among them) buried any real new joiner.
+Rescoped to actual pending-approval new-hire `salary_change_requests` only. Verified via code review +
+live query shape, not yet confirmed in a running app — worth a quick look next time someone's on that screen.
+
+Commit `140a800`, pushed. Touches `app/`/`hooks/`/`i18n/` → APK build #154 auto-triggered — check it landed
+before telling Yash this is fully live.
 
 ---
 

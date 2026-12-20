@@ -22,11 +22,25 @@ export default function NewEmployeeFlowScreen() {
   useEffect(() => {
     const fetch = async () => {
       if (!employee) return
-      const { data } = await supabase.from('employees').select('*').eq('is_active', false).order('created_at', { ascending: false })
+      // A pending joiner = a new-hire salary request still in the HR → plant
+      // head → owner chain. This used to be every is_active=false employee,
+      // which (20 Dec 2026) listed 51 departed/terminated/deceased people —
+      // CON24, VFL1557, VFL4043 among them — as "pending activations" and
+      // created onboarding checklists for all of them, burying any real
+      // new joiner.
+      const { data } = await supabase
+        .from('salary_change_requests')
+        .select('employee:employees!employee_id(*)')
+        .eq('is_new_hire', true)
+        .in('status', ['pending_plant_head', 'pending_owner'])
+        .order('requested_at', { ascending: false })
       if (data) {
-        setPending(data as Employee[])
+        const joiners = (data as any[])
+          .map(r => r.employee as Employee | null)
+          .filter((e): e is Employee => !!e && !e.is_active)
+        setPending(joiners)
         // Create the 8 department checklist rows up front (idempotent)
-        Promise.all((data as Employee[]).map(e => ensureChecklist(e.emp_code))).catch(() => {})
+        Promise.all(joiners.map(e => ensureChecklist(e.emp_code))).catch(() => {})
       }
       setIsLoading(false)
     }

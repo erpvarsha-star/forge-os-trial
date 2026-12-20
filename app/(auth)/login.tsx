@@ -25,6 +25,7 @@ export default function LoginScreen() {
   const [pin, setPin] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [errorDetail, setErrorDetail] = useState('')
 
   useEffect(() => {
     if (!isAuthenticated || !employee) return
@@ -42,6 +43,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     setError('')
+    setErrorDetail('')
 
     if (!identifier.trim()) {
       setError(t('auth.enterIdentifier'))
@@ -56,11 +58,18 @@ export default function LoginScreen() {
     const { error: signInError } = await signInWithPin(identifier, pin)
 
     if (signInError) {
+      // Only BAD_PIN (a genuine credential rejection) says "Incorrect PIN".
+      // Any other failure shows its raw status/code underneath, so a report
+      // from the floor carries the real reason instead of a misleading one.
+      const detail = 'detail' in signInError ? (signInError as { detail?: string }).detail : undefined
+      setErrorDetail(signInError.message === 'BAD_PIN' ? '' : detail ?? '')
       setError(
         signInError.message === 'NOT_FOUND'
           ? t('auth.notRegistered')
           : signInError.message === 'CONNECTION_ERROR'
           ? t('auth.connectionError')
+          : signInError.message === 'AUTH_ERROR'
+          ? t('auth.loginFailed')
           : t('auth.wrongPin')
       )
       setIsSubmitting(false)
@@ -113,7 +122,12 @@ export default function LoginScreen() {
               className="mb-4"
             />
 
-            {!!error && <Text className="text-sm text-red-600 mb-3">{error}</Text>}
+            {!!error && (
+              <View className="mb-3">
+                <Text className="text-sm text-red-600">{error}</Text>
+                {!!errorDetail && <Text className="text-xs text-ink-400 mt-1">{errorDetail}</Text>}
+              </View>
+            )}
 
             {/* Credentials were accepted but the employee record could not be
                 loaded — a backend/RLS problem, not something the employee can

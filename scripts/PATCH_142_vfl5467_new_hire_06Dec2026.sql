@@ -1,3 +1,9 @@
+-- !!! DO NOT COPY THIS SCRIPT TO PROVISION OR RESET A LOGIN (warning added 20 Dec 2026) !!!
+-- Its auth.users INSERT (VFL5467) has NO matching auth.identities insert -- the bug that locked Khwaja out 6-17 Dec 2026.
+-- New hires: Add Employee screen -> plant head -> owner approval (approve_salary_change_request()),
+-- the ONLY path that writes auth.users AND auth.identities correctly. Forgotten PIN: HR's
+-- More -> Missing Data -> Reset PIN (reset_employee_pin()). See CLAUDE.md "Live code invariants".
+--
 -- PATCH_142_vfl5467_new_hire_06Dec2026.sql
 -- Applied live 6 Dec 2026 via the Supabase MCP tool, on Yash's direct instruction.
 -- Record only -- not re-runnable idempotently as a bare script (the designation/

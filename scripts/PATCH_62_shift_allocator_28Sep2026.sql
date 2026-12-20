@@ -1,3 +1,9 @@
+-- !!! DO NOT COPY THIS SCRIPT TO PROVISION OR RESET A LOGIN (warning added 20 Dec 2026) !!!
+-- Its auth.users INSERT (CON24) has NO matching auth.identities insert -- the bug that locked CON24 out from Sep to Dec 2026.
+-- New hires: Add Employee screen -> plant head -> owner approval (approve_salary_change_request()),
+-- the ONLY path that writes auth.users AND auth.identities correctly. Forgotten PIN: HR's
+-- More -> Missing Data -> Reset PIN (reset_employee_pin()). See CLAUDE.md "Live code invariants".
+--
 -- PATCH_62: Shift-allocator relationship + department allocator screens
 -- 28 Sep 2026
 --

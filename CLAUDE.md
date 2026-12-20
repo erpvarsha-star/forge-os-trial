@@ -236,6 +236,23 @@ cause, because it was never in a table any of those checks looked at.
   login on Khwaja's device (outbound `*.supabase.co` calls are proxy-blocked here) — if he still can't log in
   after this, treat it as a genuinely new report, not a repeat, and don't assume the same root cause again.
 
+## VFL5467 — SECOND login bug, found and fixed live, 19 Dec 2026 (night, between the 17 Dec and 20 Dec entries below)
+Khwaja reported "still same error" even after the 17 Dec `auth.identities` fix and a fresh APK install.
+Per that fix's own caveat, re-investigated from scratch rather than assuming the same cause — escalated
+to live Supabase Auth logs (`source='auth_logs'`), which is what found it.
+- **Real cause, distinct from 17 Dec's**: every password-grant login for him was failing server-side with
+  a 500 — GoTrue's own user-lookup query crashed: `"error finding user: sql: Scan error on column index 3,
+  name \"confirmation_token\": converting NULL to string is unsupported"`. Confirmed account-specific (not
+  an outage) — other employees logged in fine at the same minute. Four `auth.users` columns
+  (`confirmation_token`, `recovery_token`, `email_change_token_new`, `email_change`) were `NULL` instead of
+  `''` — every working account has these as empty string, never NULL. The PIN was never the problem.
+- **Fixed live via SQL**: set all four columns to `''` for VFL5467; verified immediately after that none
+  are NULL anymore. **CON24 has the exact same defect** (same root cause — both provisioned via manual
+  one-off `insert into auth.users` scripts) but needs no fix — he's offboarded, login intentionally dead.
+- Not yet captured as a numbered `PATCH_*` script as of this writing — the fix was applied directly via
+  SQL; if a future session finds other employees with this same NULL-column pattern, check for one first.
+- This is very likely why the 20 Dec end-to-end test below succeeded (HTTP 200) — this fix landed first.
+
 ## Netlify (owner, 11 Dec 2026, 🔒)
 - **Netlify deploy previews are costing the owner's build-minute credits and must be OFF.** Two
   sites are wired to this repo's GitHub App integration — `forge-os-review` and
@@ -252,6 +269,44 @@ cause, because it was never in a table any of those checks looked at.
   still trigger two Netlify preview-deploy comments — this is expected noise, not a bug to chase
   from the Claude side, and not something to "fix" by avoiding pushes (that breaks the
   commit+push-every-step rule above).
+
+## VFL5467 — 20 Dec 2026 report re-investigated from scratch, NOT the same cause, backend confirmed working
+Khwaja reported "still can't log in" on 20 Dec. Per this file's own caveat above, did **not** assume the
+17 Dec fix had failed — re-investigated fully.
+- **Backend is fine, proven live**: ran a real password-grant login from inside the DB via `pg_net` against
+  `/auth/v1/token?grant_type=password` for `vfl5467@forgeos.local` / `005467` → HTTP 200, valid access
+  token, his own `employees` row readable through PostgREST under RLS. Session revoked immediately after
+  (`/auth/v1/logout?scope=global`).
+- **Supabase's own auth logs for the whole retained window (19–20 Dec, Free plan retention) show zero
+  sign-in attempts from his device at all** — not failing, simply never arriving. This is device/network-
+  side on his end (app not reaching Supabase, wrong network, phone issue, etc.) — not fixable from this
+  backend. Ask him exactly what he sees when he tries; that answer decides the next step, not more backend
+  digging.
+- Side effect: `auth.users.last_sign_in_at` for him is now a real timestamp **from this test**, not from a
+  real login by him — stop treating "last_sign_in_at is null" as a signal for his account going forward.
+- Separately, found and fixed a real diagnosability gap: every `signInWithPassword` failure (network drop,
+  rate-limit, anything) used to collapse into a generic "Incorrect PIN" — a real contributor to this saga
+  taking multiple sessions. Fixed in `hooks/useAuth.ts`/`app/(auth)/login.tsx`: only an actual credential
+  rejection shows that message now; anything else shows its real status/code on screen.
+
+## Security hole found and closed, 20 Dec 2026 (PATCH_147) — found via the same investigation, unrelated to VFL5467
+11 `SECURITY DEFINER` RPCs guarded themselves with `get_current_employee_role() <> 'x'` — NULL for any
+caller with no `employees` row, and an `if` on NULL never fires, so the guard was **silently skipped** for
+exactly those callers: `next_emp_code`, `reset_employee_pin`, `request_salary_change`,
+`approve_salary_change_request`, `bulk_apply_salary_changes`, `plant_head_review_salary_change_request`,
+`add_employee`, `reject_salary_change_request`, `resolve_fraud_alert`, `resolve_shift_assignment`,
+`ontime_race_leaders`. Public sign-up is enabled on this project, so in principle anyone holding the
+shipped anon key could self-register (no `employees` row) and call these unauthenticated.
+**No evidence it was ever exploited**: 0 orphan `auth.users` rows, 131/131 matched to an `employees` row,
+checked live. **Fixed**: every guard rewritten to `is distinct from` (NULL-safe); independently
+re-verified live afterward (0 unsafe guards remain; impersonation test in a rolled-back transaction
+confirms the guards now fire). `next_emp_code` also had a stray `PUBLIC`/`anon` execute grant, contrary to
+its own "hr_admin-only" note below — revoked, `authenticated`-only now, also re-verified live.
+**Still open, owner-only, not changeable from this sandbox**: turn off "Allow new users to sign up" in
+Supabase Dashboard → Authentication → Sign In / Providers — the app never needs it, every real login is
+RPC-provisioned, so leaving it on is unused attack surface.
+**When writing a new `SECURITY DEFINER` permission guard, never use `<>` against a role that can be
+NULL** (any caller with no `employees` row) — always `is distinct from`, or an explicit NULL check first.
 
 ## Owner tabs & navigation
 - Owner has **no KPI tab** (redundant with `dashboard/index.html`) and **no Forms tab** (no approval above him).
