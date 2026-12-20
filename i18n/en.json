@@ -202,6 +202,7 @@
     "invalidOtp": "Invalid OTP. Please try again.",
     "notRegistered": "Number not registered. Contact HR.",
     "connectionError": "Could not reach the server. Check your connection and try again.",
+    "loginFailed": "Sign-in failed for a reason other than a wrong PIN. Please show this message (and the code below it) to HR.",
     "loginSuccess": "Login successful",
     "sessionExpired": "Session expired. Please login again.",
     "login": "Login",
