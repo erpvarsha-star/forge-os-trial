@@ -20,7 +20,7 @@ import { TouchableOpacity } from 'react-native'
 import { useActionCountsStore } from '@/hooks/useAssignedTasks'
 import { useIsHalfDayCoffDecider } from '@/hooks/useHalfDayCoff'
 import { useHasCollectionsAccess } from '@/hooks/useCollectionsCallList'
-import { PhoneCall } from 'lucide-react-native'
+import { PhoneCall, MessageCircle, UserMinus } from 'lucide-react-native'
 
 export default function WorkerMore() {
   const { t } = useTranslation()
@@ -52,6 +52,14 @@ export default function WorkerMore() {
     ...(employee.attendance_clerk_location ? [{ icon: <ClipboardList size={20} color="#E65C00" />, label: 'puneBulk.menuLabel', onPress: () => router.push('/(worker)/pune-bulk-attendance') }] : []),
     ...(isCoffDecider ? [{ icon: <CalendarClock size={20} color="#E65C00" />, label: 'halfDayCoff.menuLabel', count: halfdayCoffCount, onPress: () => router.push('/(worker)/halfday-coff') }] : []),
     ...(hasCollectionsAccess ? [{ icon: <PhoneCall size={20} color="#E65C00" />, label: 'collectionsCallList.menuLabel', count: collectionsCount, onPress: () => router.push('/(worker)/collections-call-list') }] : []),
+    // Kajal (VFL1567) is `role='member'` (not `supervisor` — that was a
+    // standing but never-live-verified assumption two earlier sessions
+    // made; corrected 20 Dec 2026), so she routes here, never into
+    // `(supervisor)`. These two mirror the bridge already built there for
+    // her (which stays, forward-compatible if her role is ever corrected)
+    // but THIS copy is the one her real device actually renders.
+    ...(employee.emp_code === 'VFL1567' ? [{ icon: <MessageCircle size={20} color="#E65C00" />, label: 'hrHelp.menuLabel', onPress: () => router.push('/(worker)/hr-help') }] : []),
+    ...(employee.emp_code === 'VFL1567' ? [{ icon: <UserMinus size={20} color="#E65C00" />, label: 'payroll.exitTitle', onPress: () => router.push('/(worker)/employee-exit') }] : []),
     { icon: <Globe size={20} color="#E65C00" />, label: 'common.language', onPress: () => setShowLangModal(true), value: language === 'hi' ? 'हिंदी' : 'English' },
   ]
 

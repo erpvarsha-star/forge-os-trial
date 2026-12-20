@@ -69,6 +69,8 @@ export default function WorkerLayout() {
         <Tabs.Screen name="pune-bulk-attendance" options={{ href: null }} />
         <Tabs.Screen name="halfday-coff" options={{ href: null }} />
         <Tabs.Screen name="collections-call-list" options={{ href: null }} />
+        <Tabs.Screen name="hr-help" options={{ href: null }} />
+        <Tabs.Screen name="employee-exit" options={{ href: null }} />
       </Tabs>
     </RoleGate>
   )
