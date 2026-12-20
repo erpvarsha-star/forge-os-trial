@@ -146,17 +146,34 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
   PIN," with `last_sign_in_at` staying null as the only tell. Always provision new-hire login through
   `approve_salary_change_request()` (gets this right already) — never a one-off hand-written `auth.users` insert.
   `reset_employee_pin()` now self-heals a missing `auth.identities` row on every call, as a safety net.
-- **Kajal (VFL1567) has a one-off Employee Exit bridge** (19 Dec 2026, mirrors her pre-existing HR Help
-  bridge in `(supervisor)/more.tsx`) via `app/(supervisor)/employee-exit.tsx`. She is `supervisor`,
-  which `is_management()` does NOT cover, so this screen reads through two scoped RPCs —
-  `exit_screen_list_employees()`, `exit_screen_status_history(p_employee_id)` — rather than the raw
-  `employees`/`employee_status_history` tables; don't "simplify" it back to raw table reads, it will
-  break for her under RLS. `record_employee_status()` is widened to also accept her emp_code.
+- **Kajal (VFL1567)'s real `employees.role` is `member`, NOT `supervisor`** — this file and two prior
+  sessions stated `supervisor` without ever checking live (corrected 20 Dec 2026; do not restate
+  `supervisor` for her again without re-querying). She has a one-off HR Help + Employee Exit bridge
+  (hardcoded `emp_code==='VFL1567'` menu rows) in **both** `app/(supervisor)/more.tsx` (19 Dec — built on
+  the wrong-role assumption, unreachable on her real device) **and** `app/(worker)/more.tsx` (20 Dec fix
+  — the group she actually routes to via `ROLE_ROUTES`/`app/index.tsx`; this is the one that works).
+  Both screens read through two scoped RPCs — `exit_screen_list_employees()`,
+  `exit_screen_status_history(p_employee_id)` — rather than raw `employees`/`employee_status_history`
+  reads (she has no `is_management()` coverage either way, `member` or `supervisor`); don't "simplify"
+  that back to raw table reads, it will break for her under RLS. `record_employee_status()` is widened
+  to also accept her emp_code.
 - **`next_emp_code(p_prefix)`** (19 Dec 2026) auto-suggests the next VFL/CON/BUNG employee number on
   Add Employee — hr_admin-only, `plpgsql` with an explicit `raise exception` guard at the top (a first
   draft embedded the role check inside the aggregate's WHERE clause instead, which silently returned a
   wrong-but-plausible code for an unauthorized caller rather than erroring — do not reintroduce that
   pattern). The `empCode` field stays fully editable; this only pre-fills it.
+- **Collections engine routing (`assign_collections_tasks()`, live 20 Dec 2026)**: `amount_90_plus > 0`
+  → Fazal (dynamic `role='plant_head'`), sticky; else `amount_61_90 > 0` → Sanjeev/CON13 (hardcoded
+  emp_code — no "collections officer" role exists), sticky; else `>= ₹10L` → shared pool between
+  Kajal/VFL1567 and Bharat/Accounts manager (whichever has fewer open tasks); else `>= ₹5L` → Kajal only.
+  Below ₹5L or `is_disputed=true`: no task. Full reasoning in
+  `supabase/migrations/20261214010000_collections_sync_and_assignment.sql`'s comments — that file had a
+  real bug (an `assigned_to` column/OUT-parameter name collision that would error on every call) fixed
+  live before first use, not yet fixed in the migration file on disk. **The daily automated sync
+  (`collections-sync` edge function + its cron) cannot run yet** — blocked on
+  `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`, owner-only via Supabase Dashboard → Edge Functions → Secrets.
+  Until that exists, `collections_customers`/`collections_tasks` reflect a manual one-time pull (20 Dec,
+  sheet "As On" 17-Dec-26), not live data — see PENDING.md for how to refresh it by hand.
 
 ## App build
 - Yash only installs the **latest** APK — `apk-N` must always download/install cleanly.

@@ -6,12 +6,14 @@
 > (15 Dec), its real root-cause fix (17 Dec — missing `auth.identities`), CON24's offboarding +
 > VFL5446's hr_admin promotion (19 Dec), emp_code auto-suggest + Kajal's Employee Exit access (19 Dec),
 > a second, distinct VFL5467 login bug found and fixed live that same day (NULL token columns breaking
-> GoTrue's own user-lookup query — see below), and a **20 Dec re-investigation that confirmed the
-> backend now works end-to-end for him and closed an unrelated privilege-escalation hole (PATCH_147)**
-> — all now demoted to PREVIOUS STATE below, content preserved in full (the 15 Dec block is kept only
-> as a record of what was tried and ruled out). Payroll stays on top because it has no blocker and is
-> genuinely overdue (November salary still unpaid); everything else below is closed and needs no
-> follow-up unless a new report comes in. If Yash says otherwise, reorder.
+> GoTrue's own user-lookup query — see below), a 20 Dec re-investigation that confirmed the backend now
+> works end-to-end for him and closed an unrelated privilege-escalation hole (PATCH_147), and a **same-
+> day correction that Kajal's HR Help/Employee Exit bridges were unreachable dead code (wrong route
+> group, her real role is `member` not `supervisor`) plus a one-time manual load of real Collections
+> engine data** — all now demoted to PREVIOUS STATE below, content preserved in full (the 15 Dec block
+> is kept only as a record of what was tried and ruled out). Payroll stays on top because it has no
+> blocker and is genuinely overdue (November salary still unpaid); everything else below is closed and
+> needs no follow-up unless a new report comes in. If Yash says otherwise, reorder.
 
 ## VFL5467 Khwaja Moizuddin — SECOND login bug found and fixed live, 19 Dec 2026 (same day as above)
 
@@ -161,6 +163,57 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 20 Dec 2026 (Kajal's bridges were dead code — wrong route group; Collections engine loaded with real data) <<<
+
+## Kajal (VFL1567) role correction — her HR Help + Employee Exit access never actually worked on her device
+
+While loading the collections engine, checked live (not recited) that her assignee row from
+`assign_collections_tasks()` resolves correctly — which meant looking at her real `employees.role`.
+It's **`member`**, not `supervisor` as CLAUDE.md and two prior sessions had stated without ever
+checking live. `app/index.tsx` routes strictly off `employee.role` via `ROLE_ROUTES`, with no override
+for her — she lands on `/(worker)/home`, and the HR Help + Employee Exit menu rows built into
+`app/(supervisor)/more.tsx` (19 Dec) were **unreachable dead code on her actual device** the whole time.
+**Fixed**: added the same two screens + hardcoded `emp_code==='VFL1567'` menu rows to
+`app/(worker)/more.tsx`/`_layout.tsx` (the group she actually reaches) — commit `2b2f962`. Left the
+`(supervisor)` copies in place, harmless. 0 new tsc errors. APK build #155 triggered — check it landed.
+**If Yash says she still can't see these**, check her role live again before assuming anything else —
+this file has now been wrong about her role twice.
+
+## Collections engine — real customer-outstanding data loaded, NOT yet the automated daily sync
+
+Per Yash's 20 Dec instruction: build the collections engine off the Google Sheet now, don't wait on
+invoice-PDF auto-linking (stays pending, explicitly not blocking). The automated daily edge-function
+sync (`collections-sync`) still can't run — still blocked on `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` (owner-
+only, Supabase Dashboard). But a prior session had already fully designed and written the sync/
+assignment logic (`supabase/migrations/20261214010000_collections_sync_and_assignment.sql`) — it was
+just never applied, because it depends on that same secret for the cron's actual data pull.
+
+**What I did instead, right now**: I have my own OAuth read access to the live "VFPL Collections Engine"
+Google Sheet (confirmed earlier, 19 Dec) — used it directly to pull the real `AGING` + `DISPUTED` tabs
+(29 customers, "As On" 17-Dec-26) and load them manually, replicating exactly what `collections-sync`
+does, so the app has real data today without waiting on the secret:
+1. Applied the migration's `updated_at` trigger wiring + `assign_collections_tasks()` function live —
+   **found and fixed a real bug in that pre-existing (never-applied) migration file** while doing so:
+   `assigned_to` was ambiguous between the function's OUT parameter and the `collections_tasks` column,
+   which would have made the function error on every call. Fixed by qualifying the column reference;
+   verified by actually running it afterward, not just re-reading the SQL.
+2. Upserted all 29 live customers into `collections_customers`.
+3. Ran `assign_collections_tasks()` — created 7 real open tasks, correctly routed: Fazal (plant_head, 3
+   accounts with a 90+ bucket), Sanjeev/CON13 (3 accounts with a 61-90 bucket), Kajal (1 account, level 1).
+   Verified live by joining back to `employees` — all three are real, active, correctly-matched people.
+4. Manager/plant-head/worker call-list screens should now show real data; worker visibility for Kajal's
+   one task flows through the existing `hasCollectionsAccess`/`my_collections_call_list_access()` RPC,
+   which is unaffected by the role bug above (it checks `collections_tasks.assigned_to`, not route group).
+
+**This snapshot will go stale** — it's a one-time load as of 17-Dec-26, not live. Re-run manually (ask
+whichever session is active to re-pull `AGING`/`DISPUTED` and re-run `assign_collections_tasks()`) until
+the secret exists and the actual cron (part 3 of that migration file, deliberately NOT applied yet — it
+references a placeholder bearer key and would just fail loudly on every run with no secret) can take over.
+**Dashboards** (`dashboard/collections-today.html`, `collections-trends.html`) were not touched/re-checked
+this round.
 
 ---
 
