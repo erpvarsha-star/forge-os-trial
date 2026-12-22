@@ -1,4 +1,16 @@
-# >>> RESUME STATE 22 Dec 2026 (Collections daily auto-sync now LIVE) — READ THIS FIRST <<<
+# >>> RESUME STATE 22 Dec 2026 (Khwaja logged in; sign-up disabled; Collections auto-sync LIVE) — READ THIS FIRST <<<
+
+## Everything from the 17–22 Dec stretch is now closed
+
+- **Khwaja (VFL5467) — confirmed logged in successfully**, verified live via `last_sign_in_at` (22 Dec,
+  18:04 IST, a fresh real-login timestamp, not a test). See CLAUDE.md's VFL5467 saga section.
+- **Public sign-up disabled** by Yash, confirmed live via `GET /auth/v1/settings` → `disable_signup:true`.
+- **Collections engine daily auto-sync live** — see the block below this one.
+
+**Nothing is pending from this stretch.** If a new issue comes up with any of the above, treat it as
+genuinely new — don't assume a repeat of an already-closed cause without re-checking live first.
+
+---
 
 ## Collections engine — no longer a manual process
 
