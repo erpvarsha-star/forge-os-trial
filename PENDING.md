@@ -1,8 +1,9 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
 > **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice; updated again 20 Dec 2026; updated again
-> 22 Dec 2026 — Collections daily auto-sync now LIVE, superseding the 20 Dec manual-load method):**
-> other sessions
+> 22 Dec 2026, twice — Collections daily auto-sync now LIVE superseding the 20 Dec manual-load
+> method, and the whole 17–22 Dec VFL5467/sign-up stretch now fully closed: Khwaja confirmed logged
+> in live, public sign-up disabled by Yash):** other sessions
 > have repeatedly merged their own "read this first" blocks into the base branch while this one was
 > open — the VFPL Collections module (13 Dec), a VFL5467 re-login fix that turned out not to work
 > (15 Dec), its real root-cause fix (17 Dec — missing `auth.identities`), CON24's offboarding +
@@ -165,6 +166,20 @@ analysis + design. Owner then walked through 4 clarifying Q&As and locked the de
 
 **Scratch files from this session** (not committed, in case useful as a starting point, but the
 figures in them are superseded — do not reuse without re-deriving): `/tmp/claude-0/s/197718867021/scratchpad/Nov2026_*.csv`.
+
+---
+
+# >>> PREVIOUS STATE 22 Dec 2026 (Khwaja logged in; sign-up disabled; Collections auto-sync LIVE) <<<
+
+## Everything from the 17–22 Dec stretch is now closed
+
+- **Khwaja (VFL5467) — confirmed logged in successfully**, verified live via `last_sign_in_at` (22 Dec,
+  18:04 IST, a fresh real-login timestamp, not a test). See CLAUDE.md's VFL5467 saga section.
+- **Public sign-up disabled** by Yash, confirmed live via `GET /auth/v1/settings` → `disable_signup:true`.
+- **Collections engine daily auto-sync live** — see the block below this one.
+
+**Nothing is pending from this stretch.** If a new issue comes up with any of the above, treat it as
+genuinely new — don't assume a repeat of an already-closed cause without re-checking live first.
 
 ---
 

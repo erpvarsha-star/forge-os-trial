@@ -311,6 +311,13 @@ Khwaja reported "still can't log in" on 20 Dec. Per this file's own caveat above
   taking multiple sessions. Fixed in `hooks/useAuth.ts`/`app/(auth)/login.tsx`: only an actual credential
   rejection shows that message now; anything else shows its real status/code on screen.
 
+## VFL5467 — CONFIRMED WORKING, 22 Dec 2026 — saga closed
+Khwaja logged in successfully. Verified live, not just taken on report: `auth.users.last_sign_in_at` =
+22 Dec 2026 12:34 UTC (18:04 IST) — a fresh timestamp from a real login on his own device, not from any
+test run by a session. This closes the saga that started 6 Dec 2026; nothing further pending on his
+account. (Whatever was blocking his device 19–20 Dec resolved on its own or on his end — never diagnosed,
+and no longer needs to be, since it's working now.)
+
 ## Security hole found and closed, 20 Dec 2026 (PATCH_147) — found via the same investigation, unrelated to VFL5467
 11 `SECURITY DEFINER` RPCs guarded themselves with `get_current_employee_role() <> 'x'` — NULL for any
 caller with no `employees` row, and an `if` on NULL never fires, so the guard was **silently skipped** for
@@ -324,9 +331,8 @@ checked live. **Fixed**: every guard rewritten to `is distinct from` (NULL-safe)
 re-verified live afterward (0 unsafe guards remain; impersonation test in a rolled-back transaction
 confirms the guards now fire). `next_emp_code` also had a stray `PUBLIC`/`anon` execute grant, contrary to
 its own "hr_admin-only" note below — revoked, `authenticated`-only now, also re-verified live.
-**Still open, owner-only, not changeable from this sandbox**: turn off "Allow new users to sign up" in
-Supabase Dashboard → Authentication → Sign In / Providers — the app never needs it, every real login is
-RPC-provisioned, so leaving it on is unused attack surface.
+**Closed 22 Dec 2026** — Yash turned off "Allow new users to sign up" in Supabase Dashboard →
+Authentication → Sign In / Providers; confirmed live via `GET /auth/v1/settings` → `disable_signup:true`.
 **When writing a new `SECURITY DEFINER` permission guard, never use `<>` against a role that can be
 NULL** (any caller with no `employees` row) — always `is distinct from`, or an explicit NULL check first.
 
