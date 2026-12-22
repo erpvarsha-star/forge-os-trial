@@ -1,6 +1,8 @@
 # >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
 
-> **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice; updated again 20 Dec 2026):** other sessions
+> **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice; updated again 20 Dec 2026; updated again
+> 22 Dec 2026 — Collections daily auto-sync now LIVE, superseding the 20 Dec manual-load method):**
+> other sessions
 > have repeatedly merged their own "read this first" blocks into the base branch while this one was
 > open — the VFPL Collections module (13 Dec), a VFL5467 re-login fix that turned out not to work
 > (15 Dec), its real root-cause fix (17 Dec — missing `auth.identities`), CON24's offboarding +
@@ -166,7 +168,29 @@ figures in them are superseded — do not reuse without re-deriving): `/tmp/clau
 
 ---
 
-# >>> PREVIOUS STATE 20 Dec 2026 (Kajal's bridges were dead code — wrong route group; Collections engine loaded with real data) <<<
+# >>> PREVIOUS STATE 22 Dec 2026 (Collections daily auto-sync now LIVE) <<<
+
+## Collections engine — no longer a manual process
+
+`GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` is set (Yash created the service account under a personal Google
+Cloud project — his Workspace org's policy blocked key downloads, personal project had no such
+restriction). The `collections-sync` edge function was live-tested via `net.http_post` from inside the
+DB and returned a real 200 with `synced:29`. The daily cron (`0 15 * * *` = 20:30 IST) is applied and
+confirmed non-colliding with existing jobs. `supabase/migrations/20261214010000_collections_sync_and_assignment.sql`
+on disk now matches exactly what's deployed (the `assigned_to` ambiguous-column fix and the real cron
+are both reflected in the file, not just the live DB).
+
+**Nothing left to do here** — `collections_customers`/`collections_tasks` will refresh themselves every
+day going forward. The manual-refresh steps in the superseded block below no longer apply.
+
+**Still open from before, unrelated to Collections:**
+- Khwaja (VFL5467) login — Yash said he'd ask Khwaja; no report back yet as of this entry.
+- CON24 offboarded, VFL5446 promoted to hr_admin, Kajal's Employee Exit bridge fixed to the correct
+  route group — all closed, documented below/in CLAUDE.md, nothing pending on any of them.
+
+---
+
+# >>> PREVIOUS STATE 20 Dec 2026 (Kajal's bridges were dead code — wrong route group; Collections engine loaded with real data) — SUPERSEDED, kept for the manual-refresh method it recorded (no longer needed) <<<
 
 ## Kajal (VFL1567) role correction — her HR Help + Employee Exit access never actually worked on her device
 

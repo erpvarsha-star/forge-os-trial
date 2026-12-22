@@ -168,12 +168,17 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
   Kajal/VFL1567 and Bharat/Accounts manager (whichever has fewer open tasks); else `>= ₹5L` → Kajal only.
   Below ₹5L or `is_disputed=true`: no task. Full reasoning in
   `supabase/migrations/20261214010000_collections_sync_and_assignment.sql`'s comments — that file had a
-  real bug (an `assigned_to` column/OUT-parameter name collision that would error on every call) fixed
-  live before first use, not yet fixed in the migration file on disk. **The daily automated sync
-  (`collections-sync` edge function + its cron) cannot run yet** — blocked on
-  `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`, owner-only via Supabase Dashboard → Edge Functions → Secrets.
-  Until that exists, `collections_customers`/`collections_tasks` reflect a manual one-time pull (20 Dec,
-  sheet "As On" 17-Dec-26), not live data — see PENDING.md for how to refresh it by hand.
+  real bug (an `assigned_to` column/OUT-parameter name collision that would error on every call), fixed
+  live 20 Dec 2026 and the on-disk migration file corrected to match 22 Dec 2026.
+- **Collections daily auto-sync is LIVE (22 Dec 2026)** — `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` was set by
+  Yash (service account under a personal Google Cloud project, since org policy blocked key creation
+  under his Workspace org — key creation worked fine on the personal project with no policy change
+  needed). Live-tested via `net.http_post` from inside the DB (not just checked the secret's name):
+  `{"synced":29,"disputedCrossMatches":0,"tasksCreated":0,"tasksSkipped":0,"assignment":[]}` — 0 new tasks
+  because the 7 created 20 Dec are all still open, as expected. `cron.schedule('collections-sync', '0 15
+  * * *', ...)` applied (15:00 UTC = 20:30 IST, ~45 min after the Sheet's own 19:45 IST daily rebuild);
+  confirmed no collision with any existing cron job first. `collections_customers`/`collections_tasks`
+  now refresh themselves daily — no more manual pulls needed.
 
 ## App build
 - Yash only installs the **latest** APK — `apk-N` must always download/install cleanly.
