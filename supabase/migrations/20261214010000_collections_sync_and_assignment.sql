@@ -3,14 +3,12 @@
 -- (Agent 1's scope; see docs/collections/PLAN.md "Agent 1 — sync bridge
 -- decision" for the full reasoning).
 --
--- DRAFT — NOT APPLIED to the live Forge OS Supabase project from this
--- session. Same guardrail as 20261214_collections_module.sql's own history:
--- no schema/function change goes live without Yash's explicit go-ahead
--- (PLAN.md §10). It also depends on a secret
--- (GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON) that only Yash can create — see
--- supabase/functions/_shared/googleSheetsAuth.ts — so enabling the cron at
--- the bottom before that secret exists would just fail loudly on every run,
--- which is safe but pointless. Apply only once both are ready.
+-- APPLIED LIVE, 22 Dec 2026. Parts 1 and 2 were applied 20 Dec 2026 (with a
+-- real bug found and fixed on first live run — see the "assigned_to
+-- ambiguous column" note on assign_collections_tasks() below, already
+-- corrected in this file). Part 3 (the cron) was applied 22 Dec 2026 once
+-- Yash created GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON — see CLAUDE.md's
+-- Collections engine section for the live-verification steps taken.
 --
 -- This migration does NOT touch any attendance/payroll table (CLAUDE.md
 -- guardrail) — everything here is scoped to collections_customers /
@@ -128,8 +126,14 @@ begin
     elsif rec.total_overdue >= 1000000 then
       v_sticky := false;
       if v_kajal is not null and v_bharat is not null then
-        select count(*) into v_kajal_open  from collections_tasks where assigned_to = v_kajal  and status = 'open';
-        select count(*) into v_bharat_open from collections_tasks where assigned_to = v_bharat and status = 'open';
+        -- Qualified with a table alias (t.assigned_to / t.status) — the
+        -- unqualified column names here collided with this function's own
+        -- OUT parameters of the same names (assigned_to, ...), which errored
+        -- on every call ("column reference is ambiguous") the first time
+        -- this ran live, 20 Dec 2026. Fixed then; recorded here so the file
+        -- matches what is actually deployed.
+        select count(*) into v_kajal_open  from collections_tasks t where t.assigned_to = v_kajal  and t.status = 'open';
+        select count(*) into v_bharat_open from collections_tasks t where t.assigned_to = v_bharat and t.status = 'open';
         if v_kajal_open <= v_bharat_open then
           v_level := 1; v_assignee := v_kajal;
         else
@@ -182,12 +186,12 @@ revoke all on function public.assign_collections_tasks() from public, anon, auth
 -- itself only rebuilds once a day, so syncing more often would just re-read
 -- unchanged data.
 --
--- ⚠ Before applying: confirm 15:00 UTC doesn't collide with an existing job
--- (`select jobname, schedule from cron.job order by schedule;` — not
--- checked live in this session, no DB credentials here). Replace
--- PASTE_YOUR_KEY_HERE with the same dummy/real bearer value every other
--- cron job here uses, per PATCH_68's note (verify_jwt is off for this
--- function, so the value itself is never checked).
+-- Confirmed live, 22 Dec 2026: 15:00 UTC did not collide with any existing
+-- job (checked `select jobname, schedule from cron.job order by schedule`
+-- first). Authorization uses the same 'Bearer no-auth-required' value several
+-- other crons here already use — verify_jwt is off for this function, so the
+-- value itself is never checked; matches auto-checkout, plant-head-
+-- efficiency-reminder, and others rather than inventing a new convention.
 -- ----------------------------------------------------------------------------
 do $$
 begin
@@ -201,7 +205,7 @@ select cron.schedule(
   '0 15 * * *',
   $$select net.http_post(
       url := 'https://odfwtdpvpfzdrznvurru.supabase.co/functions/v1/collections-sync',
-      headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer PASTE_YOUR_KEY_HERE'),
+      headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer no-auth-required'),
       body := '{}'::jsonb
   )$$
 );
