@@ -1359,6 +1359,7 @@
     "emptyBody": "New overdue accounts, and anything due for its weekly follow-up, will show up here.",
     "todaysPicksHeading": "Today's picks ({{count}})",
     "stickyHeading": "Your accounts ({{count}})",
+    "logOutcome": "Log outcome",
     "sticky": "Always yours",
     "disputed": "Disputed",
     "slaRemaining": "{{hours}}h left to call",

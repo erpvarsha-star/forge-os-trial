@@ -13,7 +13,7 @@ import { CollectionsCallListReview } from '@/components/CollectionsCallListRevie
 export default function CollectionsCallListScreen() {
   const { t } = useTranslation()
   const { employee } = useAuth()
-  const { items, isLoading, loadError } = useCollectionsCallList()
+  const { items, isLoading, loadError, refresh } = useCollectionsCallList()
 
   if (!employee) return <LoadingScreen />
 
@@ -23,7 +23,7 @@ export default function CollectionsCallListScreen() {
       <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 32 }}>
         <Text className="text-2xl font-bold text-ink-900 tracking-tight mb-1">{t('collectionsCallList.title')}</Text>
         <Text className="text-sm text-ink-500 mb-5">{t('collectionsCallList.subtitle')}</Text>
-        <CollectionsCallListReview items={items} isLoading={isLoading} loadError={loadError} />
+        <CollectionsCallListReview items={items} isLoading={isLoading} loadError={loadError} onTaskClosed={refresh} />
       </ScrollView>
     </View>
   )

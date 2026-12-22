@@ -170,6 +170,16 @@ Tables that **do NOT exist** (old-code references): `tasks` (orphan — use `ass
   `supabase/migrations/20261214010000_collections_sync_and_assignment.sql`'s comments — that file had a
   real bug (an `assigned_to` column/OUT-parameter name collision that would error on every call), fixed
   live 20 Dec 2026 and the on-disk migration file corrected to match 22 Dec 2026.
+- **Collections outcome-logging wired in, 22 Dec 2026** — until this, the three call-list screens
+  (`app/(worker|manager|plant-head)/collections-call-list.tsx`, all identical) only ever *displayed* the
+  list; `CollectionsOutcomeForm`/`close_collections_task()` existed but were never actually reachable from
+  any screen — a task could never be closed from the app. Fixed by adding a "Log outcome" button to each
+  card in `CollectionsCallListReview.tsx`, opening the existing form, and refreshing the list on close.
+  No new backend needed — `close_collections_task()` was already correctly guarded (assignee or
+  owner/plant_head only; verified live via its `prosrc`) and `authenticated`-executable.
+  **Same-customer-by-two-people-same-day is already structurally impossible** — a partial unique index
+  (`idx_collections_tasks_one_open_per_customer`) guarantees one open task per customer; confirmed live
+  (0 duplicates) rather than assumed.
 - **Collections daily auto-sync is LIVE (22 Dec 2026)** — `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` was set by
   Yash (service account under a personal Google Cloud project, since org policy blocked key creation
   under his Workspace org — key creation worked fine on the personal project with no policy change

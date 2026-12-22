@@ -1359,6 +1359,7 @@
     "emptyBody": "नए बकाया खाते, और साप्ताहिक फॉलो-अप के लिए जो भी ड्यू है, यहाँ दिखेगा।",
     "todaysPicksHeading": "आज की सूची ({{count}})",
     "stickyHeading": "आपके खाते ({{count}})",
+    "logOutcome": "परिणाम दर्ज करें",
     "sticky": "हमेशा आपके पास",
     "disputed": "विवादित",
     "slaRemaining": "कॉल के लिए {{hours}} घं बचे",

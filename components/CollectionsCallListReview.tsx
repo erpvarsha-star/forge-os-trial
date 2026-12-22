@@ -1,16 +1,19 @@
-import React from 'react'
-import { View, Text } from 'react-native'
+import React, { useState } from 'react'
+import { View, Text, TouchableOpacity } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/Card'
 import { LoadingScreen } from '@/components/LoadingScreen'
 import { CollectionsCallListItem, CollectionsLevel } from '@/types'
-import { PhoneCall, AlertTriangle, Pin } from 'lucide-react-native'
+import { PhoneCall, AlertTriangle, Pin, CheckCircle2 } from 'lucide-react-native'
 import { STATUS, BRAND } from '@/components/theme'
+import { CollectionsOutcomeForm } from '@/components/CollectionsOutcomeForm'
 
 interface Props {
   items: CollectionsCallListItem[]
   isLoading: boolean
   loadError?: string | null
+  /** Refetches the list after a task is closed via the outcome form. */
+  onTaskClosed: () => void
 }
 
 const fmtINR = (n: number) =>
@@ -54,7 +57,7 @@ function AgingChips({ item }: { item: CollectionsCallListItem }) {
   )
 }
 
-function CallListCard({ item }: { item: CollectionsCallListItem }) {
+function CallListCard({ item, onLogOutcome }: { item: CollectionsCallListItem; onLogOutcome: () => void }) {
   const { t } = useTranslation()
   const hrs = hoursRemaining(item.sla_deadline)
   const slaOverdue = !item.is_sticky && hrs < 0
@@ -97,12 +100,22 @@ function CallListCard({ item }: { item: CollectionsCallListItem }) {
           </Text>
         </View>
       )}
+
+      <TouchableOpacity
+        onPress={onLogOutcome}
+        className="flex-row items-center justify-center gap-1.5 mt-3 pt-3 border-t border-ink-100 min-h-touch"
+      >
+        <CheckCircle2 size={16} color={BRAND[600]} />
+        <Text className="text-sm font-semibold text-brand-600">{t('collectionsCallList.logOutcome')}</Text>
+      </TouchableOpacity>
     </Card>
   )
 }
 
-export function CollectionsCallListReview({ items, isLoading, loadError }: Props) {
+export function CollectionsCallListReview({ items, isLoading, loadError, onTaskClosed }: Props) {
   const { t } = useTranslation()
+  const [outcomeTaskId, setOutcomeTaskId] = useState<string | null>(null)
+  const [outcomeCustomerName, setOutcomeCustomerName] = useState<string | undefined>(undefined)
 
   if (isLoading) return <LoadingScreen />
 
@@ -131,6 +144,11 @@ export function CollectionsCallListReview({ items, isLoading, loadError }: Props
   const sticky = items.filter(i => i.is_sticky)
   const daily = items.filter(i => !i.is_sticky)
 
+  const openOutcomeForm = (item: CollectionsCallListItem) => {
+    setOutcomeTaskId(item.task_id)
+    setOutcomeCustomerName(item.customer_name)
+  }
+
   return (
     <>
       {daily.length > 0 && (
@@ -138,7 +156,7 @@ export function CollectionsCallListReview({ items, isLoading, loadError }: Props
           <Text className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-2">
             {t('collectionsCallList.todaysPicksHeading', { count: daily.length })}
           </Text>
-          {daily.map(item => <CallListCard key={item.task_id} item={item} />)}
+          {daily.map(item => <CallListCard key={item.task_id} item={item} onLogOutcome={() => openOutcomeForm(item)} />)}
         </>
       )}
       {sticky.length > 0 && (
@@ -146,9 +164,19 @@ export function CollectionsCallListReview({ items, isLoading, loadError }: Props
           <Text className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-2 mt-2">
             {t('collectionsCallList.stickyHeading', { count: sticky.length })}
           </Text>
-          {sticky.map(item => <CallListCard key={item.task_id} item={item} />)}
+          {sticky.map(item => <CallListCard key={item.task_id} item={item} onLogOutcome={() => openOutcomeForm(item)} />)}
         </>
       )}
+      <CollectionsOutcomeForm
+        visible={outcomeTaskId !== null}
+        taskId={outcomeTaskId}
+        customerName={outcomeCustomerName}
+        onClose={() => setOutcomeTaskId(null)}
+        onClosed={() => {
+          setOutcomeTaskId(null)
+          onTaskClosed()
+        }}
+      />
     </>
   )
 }
