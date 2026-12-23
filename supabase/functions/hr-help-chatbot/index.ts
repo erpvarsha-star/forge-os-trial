@@ -2,7 +2,7 @@
  * hr-help-chatbot
  *
  * Three actions (passed as ?action= query param or body.action):
- *   submit           — called by app (JWT required), classifies + immediately investigates
+ *   submit           — called by app (JWT required), answers at once or escalates
  *   investigate_batch — called by hourly cron, retries open investigate questions
  *   digest           — called by twice-daily cron, notifies owner of decide-tier questions
  *
@@ -83,7 +83,17 @@ Owner's approval actually activates the employee (is_active=true) and creates th
 HR alone can never activate a login or set a final salary unilaterally; this is by design, not a bug.
 HR can track where a pending new hire is in this chain from the "New Employee Flow" tab.
 
+CHANGING AN EXISTING EMPLOYEE'S SALARY (step by step):
+1. HR admin opens Dashboard → "Salary Requests".
+2. Type the employee code and tap Search.
+3. Fill in the new salary breakup (CTC, basic, HRA and conveyance are required).
+4. Tap "Submit for Approval".
+It goes to the Plant Head for review, then to the Owner. Nothing changes until the Owner approves.
+Only HR admin can submit a salary change.
+
 COMMON Q&A:
+Q: How do I add a salary change?
+A: HR admin: Dashboard → Salary Requests → search the employee code → fill in the new breakup → Submit for Approval. The Plant Head reviews it, then the Owner approves. Nothing changes until the Owner approves.
 Q: How do I add a new employee?
 A: HR admin: Dashboard → Add Employee → pick a prefix chip for the emp_code → fill in name, phone, department, category, role, gender → fill in the salary breakup (CTC/basic/HRA/conveyance required) → submit. It then goes to the Plant Head, then the Owner, for approval — only the Owner's approval activates the employee and creates their login.
 Q: Why is an employee showing absent even though they checked in?
@@ -143,18 +153,6 @@ async function callOpenRouter(systemPrompt: string, userContent: string): Promis
     throw new Error(`OpenRouter returned no content: ${detail}`);
   }
   return content.trim();
-}
-
-async function classifyTier(question: string): Promise<'investigate' | 'decide'> {
-  const result = await callOpenRouter(
-    `You classify HR questions for a manufacturing plant.
-Return ONLY the word "investigate" or "decide" (no other text, no punctuation).
-
-investigate = question requires looking up live data (attendance, check-in, leave balance, payroll status, employee record)
-decide = question requires a human judgment call (approve/reject, policy decision, resolve a conflict between people)`,
-    question
-  );
-  return result.toLowerCase().includes('decide') ? 'decide' : 'investigate';
 }
 
 async function gatherContext(db: ReturnType<typeof supabaseAdmin>, question: string): Promise<string> {
@@ -299,12 +297,8 @@ async function handleSubmit(
   const question = (body.question ?? '').trim();
   if (!question) return jsonResponse({ error: 'Question is required' }, 400);
 
-  let tier: 'investigate' | 'decide' = 'investigate';
-  try {
-    tier = await classifyTier(question);
-  } catch (err) {
-    console.error('Tier classification failed, defaulting to investigate:', err);
-  }
+  // Always try to answer first; only investigateQuestion() may escalate to 'decide'.
+  const tier = 'investigate';
 
   const { data: row, error: insertError } = await db
     .from('hr_help_escalations')
@@ -324,34 +318,30 @@ async function handleSubmit(
     return jsonResponse({ error: 'Failed to save question' }, 500);
   }
 
-  if (tier === 'investigate') {
-    try {
-      const result = await investigateQuestion(db, question);
-      if (typeof result === 'object' && result.escalate) {
-        await db
-          .from('hr_help_escalations')
-          .update({ tier: 'decide', status: 'open' })
-          .eq('id', row.id);
-        return jsonResponse({ ...row, tier: 'decide', status: 'open', escalated_reason: result.reason });
-      }
-      const resolution = result;
+  try {
+    const result = await investigateQuestion(db, question);
+    if (typeof result === 'object' && result.escalate) {
       await db
         .from('hr_help_escalations')
-        .update({
-          status: 'answered',
-          resolution,
-          resolved_at: new Date().toISOString(),
-          resolved_by: 'hr-help-chatbot',
-        })
+        .update({ tier: 'decide', status: 'open' })
         .eq('id', row.id);
-      return jsonResponse({ ...row, tier, status: 'answered', resolution });
-    } catch (err) {
-      console.error('Immediate investigation failed, cron will retry:', err);
-      return jsonResponse({ ...row, tier, status: 'open' });
+      return jsonResponse({ ...row, tier: 'decide', status: 'open', escalated_reason: result.reason });
     }
+    const resolution = result;
+    await db
+      .from('hr_help_escalations')
+      .update({
+        status: 'answered',
+        resolution,
+        resolved_at: new Date().toISOString(),
+        resolved_by: 'hr-help-chatbot',
+      })
+      .eq('id', row.id);
+    return jsonResponse({ ...row, tier, status: 'answered', resolution });
+  } catch (err) {
+    console.error('Immediate investigation failed, cron will retry:', err);
+    return jsonResponse({ ...row, tier, status: 'open' });
   }
-
-  return jsonResponse({ ...row, tier, status: 'open' });
 }
 
 async function handleInvestigateBatch(db: ReturnType<typeof supabaseAdmin>): Promise<Response> {
