@@ -136,6 +136,8 @@
     "new": "NEW",
     "factoryOs": "Factory OS Dashboard",
     "factoryOsHint": "Opens the operations dashboard in your browser",
+    "collectionsDashboard": "Collections Dashboard",
+    "collectionsDashboardHint": "Outstandings & overdue — opens in your browser",
     "cannotOpenLink": "Could not open the link on this device.",
     "networkSlow": "Network is slow. Please try again.",
     "loadFailedRetry": "Could not load. Tap to retry."

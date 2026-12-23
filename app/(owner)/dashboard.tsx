@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/hooks/useAuth'
 import { Header } from '@/components/Header'
 import { FactoryOsLink } from '@/components/FactoryOsLink'
+import { CollectionsDashboardLink } from '@/components/CollectionsDashboardLink'
 import { Card } from '@/components/Card'
 import { CheckInCard } from '@/components/CheckInCard'
 import { LoadingScreen } from '@/components/LoadingScreen'
@@ -53,6 +54,7 @@ export default function OwnerDashboard() {
       <Header empCode={employee.emp_code} role={employee.role} />
       <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 32 }}>
         <FactoryOsLink />
+        <CollectionsDashboardLink />
         <CheckInCard />
         <View className="mb-5">
           <Text className="text-2xl font-bold text-ink-900 tracking-tight">{t('owner.kpiDashboard')}</Text>
