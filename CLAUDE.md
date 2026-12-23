@@ -387,3 +387,32 @@ per-employee clearance instead of an all-or-nothing gate.
   November26.md §2. The one bug this session found and must never repeat: col[34] "Worked Days" is
   a **denominator** (Present+WO+PH), not a day count — **col[28] "Present Days" is the real figure**,
   whenever a historical HR sheet ever needs re-reading.
+
+## HR Help broken since launch — RLS and edge function both compared the wrong column (23 Dec 2026)
+Yash reported: digest notification repeats "1 question needs your decision" every cron run, but the
+in-app HR Help screen shows "No questions yet"; typing a new question gives "Employee not found".
+Root cause, found and fixed live — **two independent instances of the same mistake**, both comparing
+`employees.id` against `auth.uid()` instead of `employees.auth_user_id` against `auth.uid()` (the
+project's own standard pattern — see `current_employee_id()`, `select id from employees where
+auth_user_id = auth.uid()`):
+- All three RLS policies on `hr_help_escalations` (`select`/`insert`/`update`) used
+  `e.id = auth.uid()` — can never match for anyone, including the owner, since those are different
+  UUIDs. The app's own query always saw zero rows even though the row genuinely existed (confirmed:
+  a `tier='decide'`, `status='open'` row from 9 Dec 2026, "how do i add salary change", had been
+  silently invisible in-app the whole time while the digest cron kept re-notifying about it, correctly,
+  every run since — the digest uses `supabaseAdmin()` service-role, which bypasses RLS entirely).
+  Fixed: rewritten to `e.auth_user_id = auth.uid()` (and `employee_id = current_employee_id()` for the
+  "see your own" half of the select policy, since `hr_help_escalations.employee_id` stores
+  `employees.id`, not an auth id). Verified live via an impersonation test (`set_config
+  request.jwt.claims` as Yash, rolled back): both rows now visible.
+- `supabase/functions/hr-help-chatbot/index.ts`'s `handleSubmit()` did `.eq('id', user.id)` instead
+  of `.eq('auth_user_id', user.id)` — same mistake in code, so every submission from every employee,
+  including the owner, failed with "Employee not found" before ever reaching the insert. Fixed;
+  `grep`'d the rest of `supabase/functions/` for the same `.eq('id', user.id)` pattern — isolated to
+  this one spot.
+- **The 9 Dec 2026 stuck question is now visible to Yash in-app for the first time** — he can finally
+  actually resolve it there; nothing further to fix on it.
+- **Lesson, same family as PATCH_147's NULL-unsafe-guard rule**: a permission check comparing a
+  caller's identity against `employees.id` instead of `employees.auth_user_id` silently matches
+  nobody, which looks like "no data" or "access denied" rather than an obvious error — always use
+  `current_employee_id()` or `auth_user_id = auth.uid()`, never `employees.id = auth.uid()`.

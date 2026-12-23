@@ -1,4 +1,21 @@
-# >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — READ THIS FIRST <<<
+# >>> RESUME STATE 23 Dec 2026 (HR Help was broken since launch — fixed live) — READ THIS FIRST <<<
+
+## HR Help — RLS + edge function both compared the wrong column, now fixed
+
+Yash reported the digest notification kept repeating but the app showed "No questions yet", and
+submitting a new question gave "Employee not found". Root cause: `hr_help_escalations`'s three RLS
+policies, and `hr-help-chatbot`'s `handleSubmit()`, all compared `employees.id` against `auth.uid()`
+instead of `employees.auth_user_id` — two different UUIDs, so the condition could never match for
+anyone, including the owner. Both fixed live, verified via an impersonation test (role-play as Yash,
+rolled back) showing the stuck 9 Dec question now visible. Edge function fix pushed; CI will deploy it.
+Full writeup in CLAUDE.md's new "HR Help broken since launch" section.
+
+**Nothing pending here** — Yash can now see and resolve the stuck "how do i add salary change"
+question in-app for the first time. No APK needed (DB + edge function only, no app code touched).
+
+---
+
+# >>> RESUME STATE 11 Dec 2026 (Payroll auto-clearance) — SUPERSEDED, still the active work below <<<
 
 > **Merge note, 13 Dec 2026 (updated 19 Dec 2026, twice; updated again 20 Dec 2026; updated again
 > 22 Dec 2026, twice — Collections daily auto-sync now LIVE superseding the 20 Dec manual-load

@@ -271,7 +271,7 @@ async function handleSubmit(
   const { data: emp } = await db
     .from('employees')
     .select('id, emp_code, role, name')
-    .eq('id', user.id)
+    .eq('auth_user_id', user.id)
     .maybeSingle();
 
   if (!emp) return jsonResponse({ error: 'Employee not found' }, 403);
