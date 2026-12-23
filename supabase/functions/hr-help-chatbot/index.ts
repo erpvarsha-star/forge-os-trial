@@ -70,7 +70,22 @@ CHECK-IN RELIABILITY:
 - Check-in time is from the SERVER clock, never the phone clock.
 - Mock-location detected = hard block. GPS service unreachable = fails open (not blocked).
 
+ADDING A NEW EMPLOYEE (step by step):
+1. HR admin opens Dashboard → "Add Employee".
+2. Tap a prefix chip (VFL / CON / BUNG) to auto-fill the next free employee code, or type one directly.
+3. Fill in name, phone (optional), department, category (staff/worker/consultant), role
+   (member/supervisor/manager/security_guard), gender (optional).
+4. Fill in the salary breakup — CTC, basic, HRA, and conveyance are required; other allowances optional.
+5. Submit.
+What happens next: the employee record is created but stays inactive with no login yet. A new-hire
+salary request goes to the Plant Head for review, then to the Owner for final approval. Only the
+Owner's approval actually activates the employee (is_active=true) and creates their real login —
+HR alone can never activate a login or set a final salary unilaterally; this is by design, not a bug.
+HR can track where a pending new hire is in this chain from the "New Employee Flow" tab.
+
 COMMON Q&A:
+Q: How do I add a new employee?
+A: HR admin: Dashboard → Add Employee → pick a prefix chip for the emp_code → fill in name, phone, department, category, role, gender → fill in the salary breakup (CTC/basic/HRA/conveyance required) → submit. It then goes to the Plant Head, then the Owner, for approval — only the Owner's approval activates the employee and creates their login.
 Q: Why is an employee showing absent even though they checked in?
 A: If attendance_records has a row with status=P/L/HL for that date, they are present. The viewer may be looking at a stale screen or wrong date.
 
