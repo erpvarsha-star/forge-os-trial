@@ -416,3 +416,17 @@ auth_user_id = auth.uid()`):
   caller's identity against `employees.id` instead of `employees.auth_user_id` silently matches
   nobody, which looks like "no data" or "access denied" rather than an obvious error — always use
   `current_employee_id()` or `auth_user_id = auth.uid()`, never `employees.id = auth.uid()`.
+
+## HR Help knowledge-base gap — "how do I add a new employee" — fixed 23 Dec 2026
+Follow-up to the RLS/auth_user_id fix above. Once Yash could finally see the stuck question, the
+bot's own answer to it was a correct "needs a decision" escalation, not a bug — `FORGE_OS_KB` (the
+bot's knowledge base, in `supabase/functions/hr-help-chatbot/index.ts`) simply had no section on the
+Add Employee process, even though it's fully documented elsewhere in this file and in ARCHIVE.md.
+Added an "ADDING A NEW EMPLOYEE" section + a matching Q&A entry to `FORGE_OS_KB`, so the bot can now
+answer this itself: Dashboard → Add Employee → prefix chip auto-fills emp_code → fill details +
+salary breakup → submit → Plant Head review → Owner approval (only the Owner's approval activates
+the employee and creates their login). The stuck 9 Dec 2026 question was manually marked `answered`
+with this same text so the digest cron stops re-notifying about it.
+**Lesson**: a "needs decision" escalation from this bot can mean either a genuine judgment call, or
+simply a documented process that was never added to its own `FORGE_OS_KB` — check the KB before
+assuming the bot can't answer something that's actually written up elsewhere in this repo.
